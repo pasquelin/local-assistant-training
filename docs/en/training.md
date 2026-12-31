@@ -24,5 +24,6 @@ The engine refuses a LoRA made for another model.
 
 ## Limits
 
-- The conversion from MLX to the engine is to be proved by a trial.
+- The conversion from MLX to the engine works: see the [trial](https://github.com/pasquelin/local-assistant/blob/main/docs/en/trials.md), and its code in `trials/lora`.
+- A narrow training damages the rest. In this trial, the model learned a rule but forgot the capital of Spain. The held-out set therefore also contains questions that must not change.
 - Training on another computer sends the examples to it. This needs an explicit approval.
