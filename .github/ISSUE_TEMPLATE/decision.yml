@@ -1,0 +1,12 @@
+name: Decision
+description: A choice to make before building
+labels: [decision]
+body:
+  - type: textarea
+    attributes: { label: Question }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Choices, description: 'Advantage and limit of each one' }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Recommendation and reason }

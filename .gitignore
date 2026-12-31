@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+artifacts/
+reports/
+*.gguf
+*.safetensors
+*.jsonl
+.env*
+.DS_Store

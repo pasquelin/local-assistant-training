@@ -1,0 +1,18 @@
+name: Bug
+description: The assistant does not do what is expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Write no real data and no secret. English or French.
+  - type: textarea
+    attributes: { label: Request written to the assistant }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What happened }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: input
+    attributes: { label: 'Version, system and model' }

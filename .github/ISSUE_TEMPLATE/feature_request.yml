@@ -1,0 +1,10 @@
+name: Feature
+description: A new possibility
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: { label: Need, description: 'Who needs it, and to do what? English or French.' }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: How to check that it works }
+    validations: { required: true }
