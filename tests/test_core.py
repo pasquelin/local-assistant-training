@@ -7,7 +7,7 @@ from pathlib import Path
 from workshop import WorkshopError, checks, compare, sets
 from workshop.places import Here
 from workshop.play import Session
-from workshop.profile import load
+from workshop.profile import Profile, load
 
 # A small library: its state is one file. The false assistant obeys the words of the request.
 APP = """
@@ -49,7 +49,7 @@ class Folder(unittest.TestCase):
     def play(self, **own: object) -> dict[str, object]:
         self.write([scenario("dune", **own)])
         profile = load(self.folder)
-        with Session(profile, Here(self.folder, self.folder / "engine"), {}, "model") as session:
+        with Session(profile, Here(self.folder, self.folder / "engine"), {}) as session:
             return session.play(profile.scenarios[0])
 
 
@@ -136,17 +136,67 @@ class Sets(Folder):
             self.split([scenario("c", request="Lend  it"), scenario("d", request="lend it")])
 
 
+class Export(Folder):
+    END = 9
+
+    def profile(self, name: str, scenarios: list[dict[str, object]], own: dict[str, str]) -> Profile:
+        folder = self.folder / name
+        (folder / "scenarios").mkdir(parents=True)
+        (folder / "actions.json").write_text("[]")
+        commands = {name: ["false"] for name in ("version", "reset", "ask", "state")}
+        (folder / "profile.json").write_text(json.dumps({"format": 1, "name": name, "actions": "actions.json", "commands": commands}))
+        (folder / "scenarios" / "all.json").write_text(json.dumps(scenarios))
+        (folder / "sets.json").write_text(json.dumps(own))
+        return load(folder)
+
+    def example(self, name: str, *steps: tuple[int, bool]) -> dict[str, object]:
+        lines = [{"modelSha256": "m", "read": [1], "wrote": [2, end], "isHelped": helped} for end, helped in steps]
+        return {"scenario": name, "family": name, "steps": lines, "review": {"content": name}}
+
+    def whole(self) -> Profile:
+        return self.profile("one", [scenario("a"), scenario("b"), scenario("c")], {"a": "train", "b": "tune", "c": "control"})
+
+    def test_writes_what_the_model_wrote_alone_and_never_the_control_set(self) -> None:
+        given = [self.example("a", (9, False), (9, True)), self.example("b", (9, False)), self.example("c", (9, False))]
+        report = sets.export([(self.whole(), given)], self.folder / "data", self.END)
+        self.assertEqual((report["learned"], report["tuned"]), (1, 1))
+        self.assertEqual([own["scenario"] for own in report["examples"]], ["a", "b"])
+
+    def test_refuses_a_control_that_another_application_learns(self) -> None:
+        other = self.profile("two", [scenario("x", request="extend  A"), scenario("y")], {"x": "control", "y": "train"})
+        with self.assertRaisesRegex(WorkshopError, "another set"):
+            sets.export([(self.whole(), []), (other, [])], self.folder / "data", self.END)
+
+    def test_refuses_an_empty_set_and_a_model_with_other_words(self) -> None:
+        profile = self.whole()
+        with self.assertRaisesRegex(WorkshopError, "tune is empty"):
+            sets.export([(profile, [self.example("a", (9, False))])], self.folder / "data", self.END)
+        with self.assertRaisesRegex(WorkshopError, "other words"):
+            sets.export([(profile, [self.example("a", (8, False))])], self.folder / "data", self.END)
+        with self.assertRaisesRegex(WorkshopError, "control set has no request"):
+            sets.export([(self.profile("three", [scenario("z")], {"z": "train"}), [])], self.folder / "data", self.END)
+        self.assertFalse((self.folder / "data").exists())
+
+
 class Comparison(Folder):
     def verdict(self, before: list[bool], after: list[bool]) -> dict[str, object]:
         self.write([scenario("a"), scenario("b"), scenario("g", isGuard=True)])
         asked = load(self.folder).scenarios
         reports = [[{"scenario": own.id, "isRight": right, "seconds": 1} for own, right in zip(asked, rights)] for rights in (before, after)]
-        return compare.compare(asked, *reports)
+        return compare.compare([("library", own) for own in asked], *reports)
 
     def test_keeps_only_a_lora_that_wins_and_loses_no_guard(self) -> None:
         self.assertTrue(self.verdict([False, True, True], [True, True, True])["isBetter"])
         self.assertIn("not answer better", self.verdict([True, True, True], [True, True, True])["reason"])
-        self.assertIn("must stay: g", self.verdict([False, False, True], [True, True, False])["reason"])
+        self.assertIn("must stay: library, g", self.verdict([False, False, True], [True, True, False])["reason"])
+
+    def test_the_same_name_in_two_applications_is_not_the_same_scenario(self) -> None:
+        self.write([scenario("same")])
+        request = load(self.folder).scenarios[0]
+        self.write([scenario("same", isGuard=True)])
+        asked = [("one", request), ("two", load(self.folder).scenarios[0]), ("three", request)]
+        reports = [[{"scenario": "same", "isRight": own, "seconds": 1} for own in rights] for rights in ([True, True, False], [False, True, True])]
+        self.assertEqual(compare.compare(asked, *reports)["reason"], "it does not answer better")
 
 
 if __name__ == "__main__":

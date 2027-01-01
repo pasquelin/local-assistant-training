@@ -1,7 +1,7 @@
 """The words of the model to train, and their numbers."""
 from pathlib import Path
 
-from . import WorkshopError
+from . import TOOLS, WorkshopError
 
 
 class Words:
@@ -9,7 +9,7 @@ class Words:
         try:
             from transformers import AutoTokenizer
         except ImportError:
-            raise WorkshopError("install the training tools: pip install 'local-assistant-training[train]'") from None
+            raise WorkshopError(TOOLS) from None
         if not (base / "tokenizer.json").exists():
             raise WorkshopError(f"{base} has no tokenizer.json: give the folder of the original model")
         self._own = AutoTokenizer.from_pretrained(str(base))

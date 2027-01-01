@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from .. import WorkshopError
+from ..profile import Machine
 from . import Driver, call
 
 MAC = (
@@ -44,8 +45,9 @@ class Qemu(Driver):
         if not is_qcow2:
             raise WorkshopError(f"the image {image} is not in the qcow2 format")
 
-    def create(self, image: str, system: str) -> None:
+    def create(self, image: str, machine: Machine) -> None:
         """The machine writes in its own disk. The image of the person never changes."""
+        self.memory = machine.memory
         call(["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", str(Path(image).resolve()), str(self._disk)], 60)
 
     def start(self, key: str) -> None:
@@ -54,7 +56,7 @@ class Qemu(Driver):
             self.port = free.getsockname()[1]
         self.launch([
             self.program, "-name", self.name, *self.options,
-            "-cpu", "host", "-smp", "4", "-m", "8G", "-nodefaults", "-display", "none", "-rtc", "base=localtime",
+            "-cpu", "host", "-smp", "4", "-m", f"{self.memory}G", "-nodefaults", "-display", "none", "-rtc", "base=localtime",
             # In this option, a comma is written twice.
             "-drive", f"if=none,id=disk,format=qcow2,file={str(self._disk).replace(',', ',,')}",
             "-device", "nvme,drive=disk,serial=trial",

@@ -46,7 +46,7 @@ def trial(profile: Profile, name: str = "extend-0", **changes) -> dict:
     return {
         "scenario": name, "time": "2027-01-01T10:00:00+00:00", "seconds": 1.5, "answer": "The loan is extended.",
         "isRight": True, "failures": [], "exchanges": lines,
-        "proof": play.proof(profile, profile.scenario(name), VERSION, MODEL),
+        "proof": play.proof(profile, profile.scenario(name), VERSION),
     }
 
 
@@ -58,7 +58,7 @@ class Folder(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.profile = library(Path(folder.name), self.count)
         for scenario in self.profile.scenarios:
-            examples.keep(self.profile, trial(self.profile, scenario.id), MODEL)
+            examples.keep(self.profile, trial(self.profile, scenario.id))
 
     def load(self, name: str = "extend-0") -> dict:
         return examples.load(self.profile, name)
@@ -67,7 +67,7 @@ class Folder(unittest.TestCase):
         return examples.content(self.load())
 
     def problem(self, version: str = VERSION) -> str | None:
-        return examples.problem(self.profile, self.load(), version)
+        return examples.status(self.profile, self.load(), version)[1]
 
     def decide(self, is_accepted: bool = True, version: str = VERSION) -> dict:
         return examples.decide(self.profile, "extend-0", self.seen(), "Ada", is_accepted, version)
@@ -88,16 +88,18 @@ class Keep(Folder):
     def test_the_last_trial_counts(self) -> None:
         self.decide()
         report = trial(self.profile)
-        examples.keep(self.profile, report, MODEL)
+        examples.keep(self.profile, report)
         self.assertIsNone(self.problem())
-        examples.keep(self.profile, report | {"time": "2027-01-02T10:00:00+00:00"}, MODEL)
+        examples.keep(self.profile, report | {"time": "2027-01-02T10:00:00+00:00"})
+        self.assertIsNone(self.problem(), "the same exchanges keep their review")
+        examples.keep(self.profile, report | {"exchanges": report["exchanges"][:1]})
         self.assertEqual(self.problem(), "nobody reviewed it")
-        examples.keep(self.profile, report | {"isRight": False}, MODEL)
+        examples.keep(self.profile, report | {"isRight": False})
         self.assertEqual(self.problem(), "the trial failed")
 
     def test_an_exchange_cut_in_the_middle_leaves_no_old_example(self) -> None:
         with self.assertRaisesRegex(WorkshopError, "cannot be read"):
-            examples.keep(self.profile, trial(self.profile) | {"exchanges": ['{"read": [1']}, MODEL)
+            examples.keep(self.profile, trial(self.profile) | {"exchanges": ['{"read": [1']})
         self.assertEqual(examples.names(self.profile), [])
 
     def test_a_name_never_leaves_the_folder(self) -> None:
@@ -117,17 +119,18 @@ class Proof(Folder):
             (replace(self.profile, scenarios=[]), "unknown"),
         ):
             with self.subTest(word):
-                self.assertIn(word, examples.problem(changed, self.load(), VERSION))
+                self.assertIn(word, examples.status(changed, self.load(), VERSION)[1])
 
     def test_an_example_without_proof_cannot_be_accepted(self) -> None:
+        mixed = [trial(self.profile)["exchanges"][0], trial(self.profile, modelSha256="b" * 64)["exchanges"][1]]
         for report, reason in (
             (trial(self.profile) | {"isRight": False}, "the trial failed"),
             (trial(self.profile) | {"exchanges": []}, "wrote nothing"),
-            (trial(self.profile, modelSha256="b" * 64), "another model"),
+            (trial(self.profile) | {"exchanges": mixed}, "several models"),
             (trial(self.profile, isHelped=True), "helped"),
         ):
             with self.subTest(reason):
-                examples.keep(self.profile, report, MODEL)
+                examples.keep(self.profile, report)
                 self.assertIn(reason, self.problem())
                 with self.assertRaisesRegex(WorkshopError, reason):
                     self.decide()

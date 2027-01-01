@@ -1,9 +1,6 @@
 """Examples: proved exchanges that a person reviews. The numbers of the tokens are the truth, never their text."""
 import json
-import os
 import re
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -11,10 +8,11 @@ from typing import Any, Protocol
 from . import WorkshopError, play
 from .files import fingerprint, inside, read_json, write_json
 from .profile import Profile, Scenario
+from .system import alone
 
 Example = dict[str, Any]
 SHAPE = {
-    "scenario": str, "family": str, "language": str, "request": str, "isGuard": bool,
+    "scenario": str, "family": str, "language": str, "request": str,
     "proof": dict, "report": dict, "steps": list,
 }
 STALE = {
@@ -34,11 +32,11 @@ class Tokens(Protocol):
     def encode(self, text: str) -> list[int]: ...
 
 
-def keep(profile: Profile, report: dict[str, Any], model_sha256: str) -> Example:
+def keep(profile: Profile, report: dict[str, Any]) -> Example:
     """Makes the example of the last trial. It replaces the one before, even if this trial failed."""
     scenario = profile.scenario(report["scenario"])
     file = _file(profile, scenario.id)
-    with _alone(profile):
+    with alone(_lock(profile)):
         old = load(profile, scenario.id) if file.exists() else None
         try:
             steps = [_step(line) for line in report["exchanges"]]
@@ -47,8 +45,8 @@ def keep(profile: Profile, report: dict[str, Any], model_sha256: str) -> Example
             file.unlink(missing_ok=True)
             raise
         example = _identity(scenario) | {
-            "proof": report["proof"] | {"model": model_sha256},
-            "report": {key: report.get(key) for key in ("isRight", "time", "seconds", "answer")},
+            "proof": report["proof"],
+            "report": {key: report.get(key) for key in ("isRight", "time", "seconds", "answer", "place")},
             "steps": steps,
             "review": None,
         }
@@ -77,13 +75,8 @@ def load(profile: Profile, name: str) -> Example:
 
 
 def content(example: Example) -> str:
-    """The fingerprint of what the person reviews."""
-    return fingerprint({key: value for key, value in example.items() if key != "review"})
-
-
-def problem(profile: Profile, example: Example, version: str) -> str | None:
-    """Why this example cannot be used, or nothing."""
-    return status(profile, example, version)[1]
+    """The fingerprint of what the person reviews. The same exchanges, played again, keep their review."""
+    return fingerprint({key: value for key, value in example.items() if key not in ("review", "report")})
 
 
 def status(profile: Profile, example: Example, version: str) -> tuple[str, str | None]:
@@ -146,7 +139,7 @@ def decide(profile: Profile, name: str, seen: str, reviewer: str, is_accepted: b
     """Accepts or refuses. `seen` is the fingerprint of the content that the reviewer read."""
     if not reviewer.strip():
         raise WorkshopError("the name of the reviewer is missing")
-    with _alone(profile):
+    with alone(_lock(profile)):
         example = _seen(profile, name, seen)
         if is_accepted and (why := _unproved(profile, example, version)):
             raise WorkshopError(why)
@@ -162,7 +155,7 @@ def decide(profile: Profile, name: str, seen: str, reviewer: str, is_accepted: b
 
 def correct(profile: Profile, name: str, seen: str, step: int, text: str, tokens: Tokens) -> Example:
     """Changes what the model wrote in one step, counted from 0. The example must be reviewed again."""
-    with _alone(profile):
+    with alone(_lock(profile)):
         example = _seen(profile, name, seen)
         if not 0 <= step < len(example["steps"]):
             raise WorkshopError("this step does not exist")
@@ -197,15 +190,15 @@ def _unproved(profile: Profile, example: Example, version: str) -> str | None:
     proof = example["proof"]
     if example["report"].get("isRight") is not True:
         return "the trial failed"
-    for key, value in play.proof(profile, scenario, version, proof.get("model", "")).items():
-        if key in STALE and proof.get(key) != value:
+    for key, value in play.proof(profile, scenario, version).items():
+        if proof.get(key) != value:
             return STALE[key]
     if any(example[key] != value for key, value in _identity(scenario).items()):
         return "it does not match its scenario"
     if not example["steps"]:
         return "the local model wrote nothing"
-    if any(step["modelSha256"] != proof.get("model") for step in example["steps"]):
-        return "another model wrote it"
+    if len({step["modelSha256"] for step in example["steps"]}) > 1:
+        return "several models wrote it"
     if all(step["isHelped"] for step in example["steps"]):
         return "the engine helped the model"
     return None
@@ -217,7 +210,6 @@ def _identity(scenario: Scenario) -> Example:
         "family": scenario.family,
         "language": scenario.language,
         "request": scenario.request,
-        "isGuard": scenario.is_guard,
     }
 
 
@@ -273,17 +265,5 @@ def _file(profile: Profile, name: str) -> Path:
     return file
 
 
-@contextmanager
-def _alone(profile: Profile) -> Iterator[None]:
-    """Two programs never read then write at the same time."""
-    profile.examples.mkdir(parents=True, exist_ok=True)
-    with (profile.examples / ".lock").open("a+b") as lock:
-        # The system frees the lock when the file closes, even after a crash.
-        if os.name == "posix":
-            import fcntl
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        else:
-            import msvcrt
-            lock.seek(0)
-            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
-        yield
+def _lock(profile: Profile) -> Path:
+    return profile.examples / ".lock"

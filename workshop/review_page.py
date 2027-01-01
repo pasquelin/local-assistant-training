@@ -23,14 +23,14 @@ API = "/api/examples"
 class Page(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, profile: Profile, version: str, tokens: Tokens, reviewer: str, port: int = 0) -> None:
+    def __init__(self, profile: Profile, version: str, tokens: Tokens, reviewer: str) -> None:
         self.profile, self.version, self.tokens, self.reviewer = profile, version, tokens, reviewer
         self.token = secrets.token_urlsafe(32)
         # A tokenizer does not always accept two threads.
         self.lock = threading.Lock()
         self.html = HTML.read_bytes()
         self.policy = _policy(self.html.decode())
-        super().__init__(("127.0.0.1", port), _Handler)
+        super().__init__(("127.0.0.1", 0), _Handler)
         self.host = f"127.0.0.1:{self.server_port}"
 
     @property
@@ -56,9 +56,9 @@ class Page(ThreadingHTTPServer):
         return examples.view(profile, example, version, tokens)
 
 
-def serve(profile: Profile, version: str, tokens: Tokens, reviewer: str, port: int = 0) -> None:
+def serve(profile: Profile, version: str, tokens: Tokens, reviewer: str) -> None:
     """Opens the page until Ctrl+C."""
-    with Page(profile, version, tokens, reviewer, port) as page:
+    with Page(profile, version, tokens, reviewer) as page:
         print(f"Review: {page.address}\nCtrl+C stops it.", flush=True)
         try:
             page.serve_forever()

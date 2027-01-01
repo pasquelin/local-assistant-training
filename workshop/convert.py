@@ -29,10 +29,14 @@ def to_peft(source: Path, target: Path) -> int:
     return len(tables)
 
 
-def convert(adapter: Path, base: Path, converter: Path, file: Path) -> None:
-    """`converter` is the folder of llama.cpp, in the version that the engine uses."""
+def check_converter(converter: Path) -> None:
     if not (converter / "convert_lora_to_gguf.py").exists():
         raise WorkshopError(f"{converter} is not the folder of llama.cpp")
+
+
+def convert(adapter: Path, base: Path, converter: Path, file: Path) -> None:
+    """`converter` is the folder of llama.cpp, in the version that the engine uses."""
+    check_converter(converter)
     peft, part = adapter / "peft", file.with_suffix(".part")
     to_peft(adapter, peft)
     command = [sys.executable, "-m", "workshop.convert", str(converter), str(peft), "--base", str(base), "--outtype", "f16", "--outfile", str(part)]

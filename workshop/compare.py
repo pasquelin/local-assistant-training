@@ -6,22 +6,21 @@ from . import WorkshopError
 from .profile import Scenario
 
 
-def compare(scenarios: list[Scenario], before: list[dict[str, Any]], after: list[dict[str, Any]]) -> dict[str, Any]:
-    """Says if the LoRA is better. It must win somewhere, and lose no ability that must stay."""
-    if not scenarios or all(own.is_guard for own in scenarios):
-        raise WorkshopError("the control set has no request: add families of scenarios")
+def compare(asked: list[tuple[str, Scenario]], before: list[dict[str, Any]], after: list[dict[str, Any]]) -> dict[str, Any]:
+    """Says if the LoRA is better. It must win somewhere, and lose no ability that must stay.
+
+    The text before each scenario is the name of its application.
+    """
     for reports in (before, after):
-        if [own["scenario"] for own in reports] != [own.id for own in scenarios]:
+        if [own["scenario"] for own in reports] != [own.id for _, own in asked]:
             raise WorkshopError("both measures must play the same scenarios")
     lines = [
-        {"scenario": own.id, "isGuard": own.is_guard, "before": old["isRight"], "after": new["isRight"]}
-        for own, old, new in zip(scenarios, before, after, strict=True)
+        {"profile": name, "scenario": own.id, "isGuard": own.is_guard, "before": old["isRight"], "after": new["isRight"]}
+        for (name, own), old, new in zip(asked, before, after, strict=True)
     ]
-    won = [own["scenario"] for own in lines if own["after"] and not own["before"]]
-    lost = [own["scenario"] for own in lines if own["before"] and not own["after"]]
-    guards = [own["scenario"] for own in lines if own["isGuard"] and own["scenario"] in lost]
-    asked = [own for own in lines if not own["isGuard"]]
-    right = {name: sum(own[name] for own in asked) for name in ("before", "after")}
+    guards = [f"{own['profile']}, {own['scenario']}" for own in lines if own["isGuard"] and own["before"] and not own["after"]]
+    requests = [own for own in lines if not own["isGuard"]]
+    right = {name: sum(own[name] for own in requests) for name in ("before", "after")}
     if guards:
         reason = f"it lost an ability that must stay: {', '.join(guards)}"
     elif right["after"] <= right["before"]:
@@ -31,11 +30,9 @@ def compare(scenarios: list[Scenario], before: list[dict[str, Any]], after: list
     return {
         "isBetter": reason is None,
         "reason": reason,
-        "asked": len(asked),
+        "asked": len(requests),
         "right": right,
         "seconds": {"before": _seconds(before), "after": _seconds(after)},
-        "won": won,
-        "lost": lost,
         "scenarios": lines,
     }
 

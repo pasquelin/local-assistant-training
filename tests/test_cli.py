@@ -1,0 +1,98 @@
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from workshop import WorkshopError, cli, examples, train
+from workshop.system import alone
+
+from .test_examples import END, TOKENS, VERSION, library, trial
+
+
+class Prepare(unittest.TestCase):
+    """Only the examples with a valid review leave the workshop."""
+
+    def setUp(self) -> None:
+        own = tempfile.TemporaryDirectory()
+        self.addCleanup(own.cleanup)
+        self.folder = Path(own.name)
+        self.profile = library(self.folder, 2)
+        for scenario in self.profile.scenarios:
+            examples.keep(self.profile, trial(self.profile, scenario.id))
+
+    def decide(self, name: str, is_accepted: bool) -> None:
+        seen = examples.content(examples.load(self.profile, name))
+        examples.decide(self.profile, name, seen, "Ada", is_accepted, VERSION)
+
+    def prepare(self) -> tuple[list[str], str]:
+        TOKENS.end = END
+        options = cli.parser().parse_args(["prepare", str(self.folder), "--base", "b", "--to", "t", "--version", VERSION])
+        text = io.StringIO()
+        export = mock.Mock(return_value={"learned": 1, "tuned": 1})
+        with mock.patch.object(cli, "load", return_value=self.profile), mock.patch.object(cli.sets, "export", export), \
+                mock.patch("workshop.words.Words", return_value=TOKENS), redirect_stdout(text):
+            options.run(options)
+        return [own["scenario"] for own in export.call_args.args[0][0][1]], text.getvalue()
+
+    def test_one_example_without_a_review_refuses_everything(self) -> None:
+        self.decide("extend-0", True)
+        with self.assertRaisesRegex(WorkshopError, "extend-1: nobody reviewed it"):
+            self.prepare()
+
+    def test_a_refused_example_is_left_out_and_told(self) -> None:
+        self.decide("extend-0", True)
+        self.decide("extend-1", False)
+        names, text = self.prepare()
+        self.assertEqual(names, ["extend-0"])
+        self.assertIn("left out: extend-1", text)
+
+
+class Train(unittest.TestCase):
+    def setUp(self) -> None:
+        own = tempfile.TemporaryDirectory()
+        self.addCleanup(own.cleanup)
+        self.folder = Path(own.name)
+
+    def test_wrong_paths_are_refused_before_the_training(self) -> None:
+        llama = self.folder / "llama"
+        command = ["train", "d", "--base", "b", "--model", "no.gguf", "--converter", str(llama), "--to", "t", "--license", "MIT"]
+        options = cli.parser().parse_args(command)
+        with mock.patch.object(train, "train") as run:
+            with self.assertRaisesRegex(WorkshopError, "not the folder of llama.cpp"):
+                options.run(options)
+            llama.mkdir()
+            (llama / "convert_lora_to_gguf.py").touch()
+            with self.assertRaisesRegex(WorkshopError, "no.gguf does not exist"):
+                options.run(options)
+            run.assert_not_called()
+
+    def test_the_licence_is_always_chosen_by_a_person(self) -> None:
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            cli.parser().parse_args(["train", "d", "--base", "b", "--model", "m", "--converter", "c", "--to", "t"])
+
+    def test_refuses_a_computer_too_small_and_a_folder_without_model(self) -> None:
+        with self.assertRaisesRegex(WorkshopError, "has no model"):
+            train.check_room(self.folder, self.folder)
+        (self.folder / "a.safetensors").write_bytes(b"1")
+        with mock.patch("os.sysconf", return_value=1000), self.assertRaisesRegex(WorkshopError, "to train"):
+            train.check_room(self.folder, self.folder)
+
+    def test_one_training_at_a_time(self) -> None:
+        with alone(self.folder / "lock", "busy"), self.assertRaisesRegex(WorkshopError, "busy"):
+            with alone(self.folder / "lock", "busy"):
+                pass
+
+    def test_stops_alone_without_progress(self) -> None:
+        measures = [{"loss": own} for own in (3, 1, 2, 2)]
+        self.assertTrue(train._is_over(measures, 2))
+        self.assertFalse(train._is_over(measures, 3))
+
+    def test_an_option_without_sense_is_refused(self) -> None:
+        with self.assertRaisesRegex(WorkshopError, "rate"):
+            train.Options(rate=0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import WorkshopError
+from ..profile import Machine
 from . import USER, Driver, call
 
 ADD_KEY = f'cd ~{USER} && mkdir -p .ssh && chmod 700 .ssh && echo "$1" > .ssh/authorized_keys'
@@ -17,10 +18,9 @@ class Tart(Driver):
                 f"the image {image} is not on this computer. To download it: TART_HOME='{self._home}' tart pull {image}"
             )
 
-    def create(self, image: str, system: str) -> None:
+    def create(self, image: str, machine: Machine) -> None:
         self._tart(600, "clone", image, self.name)
-        if system == "linux":
-            self._tart(60, "set", self.name, "--cpu", "2", "--memory", "4096")
+        self._tart(60, "set", self.name, "--cpu", "4", "--memory", str(machine.memory * 1024))
 
     def start(self, key: str) -> None:
         self.launch(["tart", "run", "--no-graphics", "--no-audio", "--no-clipboard", self.name], self._environment())

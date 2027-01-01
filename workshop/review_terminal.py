@@ -14,6 +14,7 @@ from .profile import Profile
 
 SHOWN = 2000
 TITLES = {"reasoning": "Reasoning", "call": "Call of an action", "answer": "Answer"}
+HELPED = "The engine cut the reasoning: this step is not learned."
 MENU = "[a]ccept  [c]orrect  [r]efuse  [s]kip  [v]iew all that it read  [q]uit > "
 
 
@@ -91,6 +92,8 @@ def _page(opened: dict[str, Any], limit: int | None) -> str:
         lines.append(f"\n--- Step {number} of {len(opened['steps'])} ---")
         lines.append("The model read" + (f" ({hidden} letters before are not shown)" if hidden else ""))
         lines.append(_block(step["read"][hidden:]))
+        if step["isHelped"]:
+            lines.append(HELPED)
         for part in step["parts"]:
             lines += [TITLES[part["kind"]], _block(part["text"])]
     return "\n".join(lines)

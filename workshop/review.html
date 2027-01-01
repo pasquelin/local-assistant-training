@@ -70,6 +70,7 @@ const FRENCH = {
   "waiting": "à relire", "accepted": "accepté", "refused": "refusé", "blocked": "bloqué",
   "Accept (A)": "Accepter (A)", "Correct (C)": "Corriger (C)", "Correct": "Corriger", "Refuse (R)": "Refuser (R)", "Previous (K)": "Précédent (K)", "Next (J)": "Suivant (J)",
   "Filter": "Filtre", "Reviewer: ": "Relecteur : ", "Request": "Demande", "Step": "Étape", "The model read": "Le modèle a lu",
+  "The engine cut the reasoning: this step is not learned.": "Le moteur a coupé le raisonnement : cette étape n’est pas apprise.",
   "reasoning": "Raisonnement", "call": "Appel d’une action", "answer": "Réponse",
   "Save (Ctrl+Enter)": "Enregistrer (Ctrl+Entrée)", "Cancel (Escape)": "Annuler (Échap)",
   "Do not change the calls of actions.": "Ne changez pas les appels d’actions.",
@@ -179,6 +180,7 @@ function show(found) {
     read.open = place > 0 && step.read.length < 4000;
     read.append(make("summary", t("The model read")), make("pre", step.read));
     const wrote = make("div");
+    if (step.isHelped) wrote.append(make("p", t("The engine cut the reasoning: this step is not learned."), "quiet"));
     wrote.append(...step.parts.flatMap(part => [make("h4", t(part.kind)), make("pre", part.text, part.kind)]));
     const change = make("button", t("Correct"));
     change.onclick = () => edit(place);

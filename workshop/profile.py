@@ -15,16 +15,16 @@ SYSTEMS = ("macos", "linux", "windows")
 @dataclass(frozen=True)
 class Scenario:
     id: str
-    """Every variant and translation of one need has the same family: they stay in the same set."""
     family: str
+    """Every variant and translation of one need has the same family: they stay in the same set."""
     language: str
     request: str
     checks: list[dict[str, Any]]
     start: Any
     answers: list[str]
     approve: bool
-    """The LoRA must not change this ability: it only serves to control."""
     is_guard: bool
+    """The LoRA must not change this ability: it only serves to control."""
 
     @property
     def fingerprint(self) -> str:
@@ -34,8 +34,10 @@ class Scenario:
 @dataclass(frozen=True)
 class Machine:
     system: str
-    """Files of the profile to copy in the machine."""
     files: list[str]
+    """Files of the profile to copy in the machine."""
+    memory: int = 8
+    """In GB."""
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,7 @@ def load(folder: Path) -> Profile:
 
 
 def _machine(own: Any, folder: Path) -> Machine:
-    fields = _fields(own, "machine", {"system", "files"}, set())
+    fields = _fields(own, "machine", {"system", "files"}, {"memory"})
     if fields["system"] not in SYSTEMS:
         raise WorkshopError(f"machine.system must be one of {', '.join(SYSTEMS)}")
     if not _texts(fields["files"]):
@@ -97,13 +99,16 @@ def _machine(own: Any, folder: Path) -> Machine:
     for name in fields["files"]:
         if not inside(folder, name).exists():
             raise WorkshopError(f"machine.files: {name} does not exist")
-    return Machine(fields["system"], fields["files"])
+    if type(memory := fields.get("memory", 8)) is not int or memory < 1:
+        raise WorkshopError("machine.memory must be a number of GB")
+    return Machine(**fields)
 
 
 def _scenario(own: Any, file: str) -> Scenario:
     name = own.get("id") if isinstance(own, dict) else None
     where = f"{file}, scenario {name!r}"
-    fields = _fields(own, where, {"id", "family", "language", "request", "checks"}, {"start", "answers", "approve", "isGuard"})
+    optional = {"start": None, "answers": [], "approve": True, "isGuard": False}
+    fields = optional | _fields(own, where, {"id", "family", "language", "request", "checks"}, set(optional))
     for key in ("id", "family", "language", "request"):
         _text(fields[key], f"{where}, {key}")
     if not isinstance(fields["checks"], list) or not fields["checks"]:
@@ -113,23 +118,12 @@ def _scenario(own: Any, file: str) -> Scenario:
             checks.validate(check)
         except WorkshopError as error:
             raise WorkshopError(f"{where}: {error}") from None
-    answers = fields.get("answers", [])
-    if not _texts(answers):
+    if not _texts(fields["answers"]):
         raise WorkshopError(f"{where}: answers must be a list of texts")
     for key in ("approve", "isGuard"):
-        if not isinstance(fields.get(key, False), bool):
+        if not isinstance(fields[key], bool):
             raise WorkshopError(f"{where}: {key} must be true or false")
-    return Scenario(
-        id=fields["id"],
-        family=fields["family"],
-        language=fields["language"],
-        request=fields["request"],
-        checks=fields["checks"],
-        start=fields.get("start"),
-        answers=answers,
-        approve=fields.get("approve", True),
-        is_guard=fields.get("isGuard", False),
-    )
+    return Scenario(is_guard=fields.pop("isGuard"), **fields)
 
 
 def _fields(own: Any, where: str, needed: set[str], optional: set[str]) -> dict[str, Any]:

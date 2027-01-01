@@ -13,6 +13,10 @@ from . import WorkshopError
 class Place(ABC):
     """Runs the commands of a profile. `engine` is the folder given to the engine, seen from this place."""
 
+    failed = False
+    """A scenario failed: a machine is then kept, if the person asked for it."""
+
+    name = "this computer"
     engine: str
 
     @abstractmethod

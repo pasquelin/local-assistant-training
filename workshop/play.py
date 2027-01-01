@@ -14,8 +14,8 @@ SECONDS = {"install": 1800, "start": 300, "reset": 120, "ask": 900, "state": 60,
 class Session:
     """The application, open in one place. Use it with `with`: it always stops."""
 
-    def __init__(self, profile: Profile, place: Place, settings: dict[str, Any], model: str) -> None:
-        self.profile, self.place, self.settings, self.model = profile, place, settings, model
+    def __init__(self, profile: Profile, place: Place, settings: dict[str, Any]) -> None:
+        self.profile, self.place, self.settings = profile, place, settings
 
     def call(self, name: str, data: Any = None) -> Any:
         command = self.profile.commands.get(name)
@@ -23,10 +23,8 @@ class Session:
 
     def __enter__(self) -> "Session":
         self.call("install")
-        version = self.call("version")
-        if not isinstance(version, str) or not version:
-            raise WorkshopError("the command version must write a text in JSON")
-        self.version = version
+        self.version = version(self.profile, self.place)
+        self.known = len(self.place.exchanges().splitlines())
         try:
             self.call("start", {"settings": self.settings})
         except BaseException:
@@ -42,11 +40,11 @@ class Session:
 
     def play(self, scenario: Scenario) -> dict[str, Any]:
         """The report of one trial. A problem is a failure with its reason, never an absence."""
-        before = self.place.exchanges().count("\n")
         report: dict[str, Any] = {
             "scenario": scenario.id,
+            "place": self.place.name,
             "time": datetime.now(UTC).isoformat(timespec="seconds"),
-            "proof": proof(self.profile, scenario, self.version, self.model),
+            "proof": proof(self.profile, scenario, self.version),
         }
         start = time.monotonic()
         try:
@@ -64,22 +62,31 @@ class Session:
                 "settings": self.settings,
             })
             report["seconds"] = round(time.monotonic() - start, 1)
-            report["answer"] = said.get("answer") if isinstance(said, dict) else None
+            if not isinstance(said, dict) or not isinstance(said.get("answer"), str):
+                raise WorkshopError('the command ask must write {"answer": "…"}')
+            report["answer"] = said["answer"]
             state = self.call("state")
             failures = [why for check in scenario.checks if (why := checks.failure(check, state))]
         except WorkshopError as error:
             failures = [str(error)]
         report.setdefault("seconds", round(time.monotonic() - start, 1))
         report["isRight"], report["failures"] = not failures, failures
-        report["exchanges"] = self.place.exchanges().splitlines()[before:]
+        lines = self.place.exchanges().splitlines()
+        report["exchanges"], self.known = lines[self.known:], len(lines)
         return report
 
 
-def proof(profile: Profile, scenario: Scenario, version: str, model: str) -> dict[str, str]:
+def version(profile: Profile, place: Place) -> str:
+    own = place.run(profile.commands["version"], None, SECONDS["version"])
+    if not isinstance(own, str) or not own:
+        raise WorkshopError("the command version must write a text in JSON")
+    return own
+
+
+def proof(profile: Profile, scenario: Scenario, version: str) -> dict[str, str]:
     """What the result depends on. If one of these changes, the trial must be played again."""
     return {
         "version": version,
         "actions": fingerprint(profile.actions),
         "scenario": scenario.fingerprint,
-        "model": model,
     }

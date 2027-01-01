@@ -36,13 +36,26 @@ def split(profile: Profile) -> dict[str, str]:
 def _refuse_copies(scenarios: Iterable[Scenario]) -> None:
     seen: dict[str, Scenario] = {}
     for own in scenarios:
-        text = " ".join(own.request.casefold().split())
-        other = seen.setdefault(text, own)
+        other = seen.setdefault(_same(own), own)
         if other.family != own.family:
             raise WorkshopError(f"{other.id} and {own.id} have the same request in two families")
 
 
-def export(profiles: list[Profile], examples: list[list[dict[str, Any]]], folder: Path, end: int) -> dict[str, Any]:
+def _same(scenario: Scenario) -> str:
+    return " ".join(scenario.request.casefold().split())
+
+
+def _refuse_mixed(profiles: list[Profile]) -> None:
+    """A request to learn in one application must not control another one."""
+    seen: dict[str, str] = {}
+    for profile in profiles:
+        sets = split(profile)
+        for own in profile.scenarios:
+            if seen.setdefault(_same(own), sets[own.family]) != sets[own.family]:
+                raise WorkshopError(f"{profile.name}, {own.id}: another profile has the same request in another set")
+
+
+def export(given: list[tuple[Profile, list[dict[str, Any]]]], folder: Path, end: int) -> dict[str, Any]:
     """Writes the sets to learn and to tune, for one or several applications. All or nothing.
 
     A stronger model can write the examples, if it has the same words: `end` is the number that ends an
@@ -51,7 +64,9 @@ def export(profiles: list[Profile], examples: list[list[dict[str, Any]]], folder
     lines: dict[str, list[str]] = {"train": [], "tune": []}
     used: list[dict[str, str]] = []
     models: set[str] = set()
-    for profile, own in zip(profiles, examples, strict=True):
+    _refuse_mixed([profile for profile, _ in given])
+    for profile, own in given:
+        control(profile)
         sets = split(profile)
         for example in own:
             name = sets[example["family"]]
@@ -78,4 +93,7 @@ def export(profiles: list[Profile], examples: list[list[dict[str, Any]]], folder
 def control(profile: Profile) -> list[Scenario]:
     """What the comparison asks: requests never learned, and the abilities that must stay."""
     sets = split(profile)
-    return [own for own in profile.scenarios if sets[own.family] == "control"]
+    found = [own for own in profile.scenarios if sets[own.family] == "control"]
+    if all(own.is_guard for own in found):
+        raise WorkshopError(f"{profile.name}: the control set has no request: add families of scenarios")
+    return found

@@ -6,7 +6,6 @@ import shutil
 import signal
 import subprocess
 import tarfile
-import threading
 import time
 import uuid
 from abc import ABC, abstractmethod
@@ -18,7 +17,8 @@ from typing import Any
 from .. import WorkshopError
 from ..files import inside, read_json, write_json
 from ..places import Place, answer
-from ..profile import Profile
+from ..profile import Machine, Profile
+from ..system import alone, signals
 from .shells import Posix, Windows
 
 HOME = Path.home() / ".cache" / "local-assistant-training"
@@ -41,7 +41,7 @@ class Driver(ABC):
         """Refuses an image that is not on this computer. Nothing downloads."""
 
     @abstractmethod
-    def create(self, image: str, system: str) -> None: ...
+    def create(self, image: str, machine: Machine) -> None: ...
 
     @abstractmethod
     def start(self, key: str) -> None:
@@ -93,11 +93,8 @@ class Driver(ABC):
 class Inside(Place):
     """In a machine."""
 
-    failed = False
-    """Set it to True to keep the machine when a scenario failed and `keep_on_failure` was asked."""
-
     def __init__(self, driver: Driver, system: str) -> None:
-        self.driver = driver
+        self.driver, self.name = driver, f"a {system} machine"
         self.shell = Windows if system == "windows" else Posix
 
     def open(self, key: str) -> None:
@@ -173,7 +170,10 @@ def open_machine(profile: Profile, image: str, keep_on_failure: bool = False) ->
     if profile.machine is None:
         raise WorkshopError("the profile has no machine: add machine.system and machine.files")
     system = profile.machine.system
-    with _one_at_a_time(), _signals(_leave):
+    if os.name != "posix":
+        raise WorkshopError("a machine opens from macOS or Linux only")
+    busy = "the workshop already uses a machine: wait for its end"
+    with alone(HOME / "machines.lock", busy), signals(_leave):
         _delete_abandoned()
         if (free := shutil.disk_usage(HOME).free) < FREE:
             raise WorkshopError(f"a machine needs 20 GB free, this disk has {free // 10**9} GB")
@@ -186,7 +186,7 @@ def open_machine(profile: Profile, image: str, keep_on_failure: bool = False) ->
             # The register comes first: a machine without an entry would be lost.
             write_json(driver.folder / "machine.json", {"tool": tool})
             key = _key(driver.folder)
-            driver.create(image, system)
+            driver.create(image, profile.machine)
             driver.start(key)
             place.open(key)
             place.copy(profile, profile.machine.files)
@@ -195,7 +195,7 @@ def open_machine(profile: Profile, image: str, keep_on_failure: bool = False) ->
             problem = error
             raise
         finally:
-            with _signals(signal.SIG_IGN):
+            with signals(signal.SIG_IGN):
                 try:
                     if keep_on_failure and (place.failed or isinstance(problem, Exception)) and driver.exists():
                         _keep(driver)
@@ -265,35 +265,5 @@ def _text(content: bytes) -> str:
     return content.decode("utf-8", errors="replace")
 
 
-@contextmanager
-def _one_at_a_time() -> Iterator[None]:
-    """The system frees this lock when the program ends, even if it dies."""
-    if os.name != "posix":
-        raise WorkshopError("a machine opens from macOS or Linux only")
-    import fcntl
-
-    HOME.mkdir(parents=True, exist_ok=True)
-    with (HOME / "machines.lock").open("w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            raise WorkshopError("the workshop already uses a machine: wait for its end") from None
-        yield
-
-
 def _leave(number: int, _: Any) -> None:
     raise KeyboardInterrupt if number == signal.SIGINT else SystemExit(128 + number)
-
-
-@contextmanager
-def _signals(action: Any) -> Iterator[None]:
-    """Python only lets its main thread choose what a signal does."""
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-    before = {number: signal.signal(number, action) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
-    try:
-        yield
-    finally:
-        for number, old in before.items():
-            signal.signal(number, old)

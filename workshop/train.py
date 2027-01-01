@@ -4,21 +4,19 @@ Only the answers are learned. MLX computes some layers of this family of models 
 a training: to read thousands of tokens that way takes minutes. The start of each example is thus read
 by the fast way, without learning, and only its last tokens and the answer are computed for the training.
 """
-import fcntl
 import json
 import os
 import random
 import shutil
-import signal
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from . import WorkshopError
+from . import TOOLS, WorkshopError
 from .files import fingerprint, read_json, write_json
+from .system import alone, signals
 
 READ_AT_ONCE = 512
 FREE_DISK = 2 * 1024**3
@@ -27,35 +25,23 @@ FREE_DISK = 2 * 1024**3
 @dataclass(frozen=True)
 class Options:
     steps: int = 300
-    """Number of the last layers that learn."""
     layers: int = 8
+    """Number of the last layers that learn."""
     rank: int = 8
     scale: float = 8.0
     rate: float = 2e-5
-    """Tokens read before the answer that also learn."""
     tail: int = 64
-    """Steps between two measures on the tuning set."""
+    """Tokens read before the answer that also learn."""
     every: int = 25
-    """Measures without progress before the training stops alone."""
+    """Steps between two measures on the tuning set."""
     patience: int = 4
+    """Measures without progress before the training stops alone."""
     seed: int = 42
 
     def __post_init__(self) -> None:
         for name, value in asdict(self).items():
             if value < (0 if name == "seed" else 1e-12):
                 raise WorkshopError(f"{name} must be more than 0")
-
-
-@contextmanager
-def alone(folder: Path) -> Iterator[None]:
-    """One training at a time. The system opens the lock again if the program dies."""
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / ".training.lock").open("w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise WorkshopError("another training runs already") from None
-        yield
 
 
 def check_room(base: Path, folder: Path) -> None:
@@ -83,7 +69,7 @@ def rows(file: Path) -> list[dict[str, Any]]:
 
 def train(data: Path, base: Path, folder: Path, options: Options, say: Callable[[str], None] = _say) -> dict[str, Any]:
     """Trains, or continues after a stop. Keeps the adapter that is the best on the tuning set."""
-    with alone(folder.parent):
+    with alone(folder.parent / ".training.lock", "another training runs already"):
         folder.mkdir(parents=True, exist_ok=True)
         check_room(base, folder)
         return _train(rows(data / "train.jsonl"), rows(data / "tune.jsonl"), base, folder, options, say)
@@ -95,13 +81,16 @@ def _train(
 ) -> dict[str, Any]:
     # macOS stops a computation that is too long for the screen.
     os.environ.setdefault("MLX_MAX_OPS_PER_BUFFER", "20")
-    import mlx.core as mx
-    import mlx.nn as nn
-    import mlx.optimizers as optimizers
-    from mlx.utils import tree_flatten, tree_unflatten
-    from mlx_lm import load
-    from mlx_lm.models.cache import make_prompt_cache
-    from mlx_lm.tuner.utils import linear_to_lora_layers
+    try:
+        import mlx.core as mx
+        import mlx.nn as nn
+        import mlx.optimizers as optimizers
+        from mlx.utils import tree_flatten, tree_unflatten
+        from mlx_lm import load
+        from mlx_lm.models.cache import make_prompt_cache
+        from mlx_lm.tuner.utils import linear_to_lora_layers
+    except ImportError:
+        raise WorkshopError(f"{TOOLS}. A training needs a Mac with Apple silicon") from None
 
     identity = fingerprint([asdict(options), learned, tuned, (base / "config.json").read_text()])
     state_file, weights_file = folder / "state.json", folder / "state.safetensors"
@@ -144,13 +133,16 @@ def _train(
     def adapter() -> dict[str, Any]:
         return dict(tree_flatten(model.trainable_parameters()))
 
+    def write(arrays: dict[str, Any], file: Path, **metadata: str) -> None:
+        part = folder / "part.safetensors"
+        mx.save_safetensors(str(part), arrays, metadata=metadata)
+        part.replace(file)
+
     def save() -> None:
         """The weights carry their step: a stop between the two files is seen at the next start."""
         arrays = {f"model.{name}": value for name, value in adapter().items()}
         arrays |= {f"optimizer.{name}": value for name, value in tree_flatten(optimizer.state)}
-        part = folder / "part.safetensors"
-        mx.save_safetensors(str(part), arrays, metadata={"step": str(state["step"])})
-        part.replace(weights_file)
+        write(arrays, weights_file, step=str(state["step"]))
         write_json(state_file, state)
 
     if state:
@@ -171,8 +163,7 @@ def _train(
         nonlocal is_stopped
         is_stopped = True
 
-    former = {own: signal.signal(own, stop) for own in (signal.SIGINT, signal.SIGTERM)}
-    try:
+    with signals(stop):
         begin, losses = time.monotonic(), []
         while state["step"] < options.steps and not is_stopped and not _is_over(state["measures"], options.patience):
             turn, place = divmod(state["step"], len(learned))
@@ -189,8 +180,7 @@ def _train(
             if state["step"] % options.every == 0 or state["step"] == options.steps:
                 found = measure()
                 if found < min(own["loss"] for own in state["measures"]):
-                    mx.save_safetensors(str(folder / "part.safetensors"), adapter())
-                    (folder / "part.safetensors").replace(folder / "adapters.safetensors")
+                    write(adapter(), folder / "adapters.safetensors")
                 state["measures"].append({"step": state["step"], "loss": found})
                 save()
                 seconds = (time.monotonic() - begin) / len(losses)
@@ -198,9 +188,6 @@ def _train(
         if is_stopped:
             save()
             raise WorkshopError(f"stopped after {state['step']} steps: the same command continues")
-    finally:
-        for own, action in former.items():
-            signal.signal(own, action)
     if not (folder / "adapters.safetensors").exists():
         raise WorkshopError("the training never improved the tuning set: nothing is kept")
     write_json(folder / "adapter_config.json", {"fine_tune_type": "lora", "num_layers": options.layers, "lora_parameters": lora})
