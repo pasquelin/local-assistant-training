@@ -2,24 +2,57 @@
 
 **English** · [Français](../fr/profile.md)
 
-A profile describes one application. It lives in the repository of this application. The format below is a proposal.
+A profile describes one application. It lives in the repository of that application. A whole example is in [`examples/library`](../../examples/library).
 
-| Part | Content | Used by |
+## Files
+
+| File | Content | Written by |
 |---|---|---|
-| Actions | Name, purpose, values, dangers | Engine and workshop |
-| Vocabulary | Words and sentences that people use | Engine |
-| Documents | Pages that the assistant can quote | Engine |
-| Scenarios | Request, steps, expected result | Workshop |
-| Start | How to open the application in the virtual machine | Workshop |
-| Examples | Proved and reviewed exchanges | Workshop |
-| LoRA | The trained addition, with its measurements | Engine |
+| `profile.json` | Name, actions, commands, machine | You |
+| `scenarios/*.json` | Requests, and what must be true after | You |
+| `sets.json` | The set of each family of requests. Commit it. | The workshop |
+| `examples/*.json` | Exchanges proved and reviewed. They can hold private data. | The workshop |
+
+## Commands
+
+A command is a program of the application, in any language. It reads one JSON value and writes one. It runs in the folder of the profile.
+
+| Command | Needed | Reads | Writes |
+|---|---|---|---|
+| `version` | Yes | `null` | A text: the version of the application |
+| `reset` | Yes | `start`, `settings` | Nothing. It puts the application in its starting state. |
+| `ask` | Yes | `request`, `language`, `answers`, `approve`, `settings` | `{"answer": "…"}` |
+| `state` | Yes | `null` | The state of the application, as you want |
+| `install`, `start`, `stop` | No | | Nothing |
+
+`ask` gives the request to the assistant of the application, and `settings` to the engine. The variable `LOCAL_ASSISTANT_FOLDER` is already set for the engine: keep it.
+
+To run in a virtual machine, add `"machine": {"system": "linux", "files": ["app"]}`. The system is `macos`, `linux` or `windows`. The workshop copies only these files.
+
+## Scenarios
+
+```json
+{
+  "id": "extend-dune-en",
+  "family": "extend-loan",
+  "language": "en",
+  "request": "Marie needs 10 more days for Dune",
+  "checks": [{ "path": "loans[id=l-1].daysLeft", "equal": 16 }]
+}
+```
+
+- All the variants and translations of one need have the same `family`.
+- A check is `equal`, `notEqual`, `exists`, `length` or `includes`. It reads the state, never the words of the model.
+- A check must be false before the request. If not, it proves nothing.
+- Optional: `start` (starting state), `answers` (to the questions), `approve` (`false` refuses the cards), `isGuard`.
+- `isGuard` marks an ability that must not change. It is never learned. A LoRA that loses it is refused.
 
 ## Three needs, three answers
 
 | Need | Answer |
 |---|---|
-| The assistant does not know a rule or a notice | Add a document. No training. |
+| The assistant does not know a rule or a guide | Add a document. No training. |
 | The assistant does not find a new action | Complete its card and its vocabulary. No training. |
-| The assistant finds the action but chooses or asks badly | Train a LoRA. |
+| The assistant finds the action, but chooses or asks badly | Train a LoRA. |
 
 An application must work without a LoRA. The LoRA comes last.

@@ -146,7 +146,6 @@ def measure(options: argparse.Namespace) -> None:
     profiles, file = [load(folder) for folder in options.profile], options.lora / "lora.json"
     card, settings = read_json(file), settings_of(options)
     lora = {
-        "file": str((options.lora / card["file"]).resolve()),
         "sha256": card["sha256"],
         "modelSha256": card["model"]["modelSha256"],
         "scale": options.scale,
@@ -156,8 +155,7 @@ def measure(options: argparse.Namespace) -> None:
         scenarios = sets.control(profile)
         asked += scenarios
         with place_of(profile, options) as place:
-            if options.machine:
-                lora["file"] = place.put(options.lora / card["file"])  # type: ignore[attr-defined]
+            lora["file"] = place.put(options.lora / card["file"])
             for name, own in (("before", None), ("after", lora)):
                 print(f"{profile.name}, {'with' if own else 'without'} the LoRA", flush=True)
                 models = settings.get("models", {}) | {"lora": own}
@@ -175,6 +173,7 @@ def measure(options: argparse.Namespace) -> None:
     print(f"{right['before']} of {verdict['asked']} right without, {right['after']} with")
     if not verdict["isBetter"]:
         raise WorkshopError(f"do not use this LoRA: {verdict['reason']}")
+    lora["file"] = str((options.lora / card["file"]).resolve())
     print("This LoRA is better. Settings of the engine:")
     print(json.dumps({"models": {"lora": lora}}, indent=2))
 

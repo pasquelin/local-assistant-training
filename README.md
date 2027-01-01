@@ -11,13 +11,13 @@
 
 **English** · **[Français](README.fr.md)**
 
-**[Documentation](docs/en/README.md)** · **[Loop](docs/en/loop.md)** · **[Decisions](docs/en/decisions.md)** · **[Issues](https://github.com/pasquelin/local-assistant-training/issues)**
+**[Documentation](docs/en/README.md)** · **[Use](docs/en/use.md)** · **[Loop](docs/en/loop.md)** · **[Decisions](docs/en/decisions.md)** · **[Issues](https://github.com/pasquelin/local-assistant-training/issues)**
 
 </div>
 
 ---
 
-> **Status: design.** There is no usable version yet. The documents describe the target.
+> **Status: first version, from the source.** The whole chain works on a Mac with Apple silicon. Virtual machines are tried with Linux, not with macOS or Windows.
 
 ## What it does
 

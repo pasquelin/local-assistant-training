@@ -5,7 +5,7 @@ Workshop of `local-assistant`: scenarios, proofs, measurements, training. Read `
 ## Rules
 
 - Never write the data, the actions, the rules or the name of a real application, in code, documents or examples. Use the fictional library.
-- Never settle an "open" decision of `docs/en/decisions.md`. Ask the maintainer.
+- Never change a decision of `docs/en/decisions.md`. Ask the maintainer.
 - Never accept an example without its proof and its review.
 - Never train or tune on a held-out set.
 - Never start a download, a scenario or a training without an explicit request.
@@ -16,6 +16,7 @@ Workshop of `local-assistant`: scenarios, proofs, measurements, training. Read `
 ## Checks
 
 - `node scripts/check-docs.mjs`: links, and one page per language.
+- `python3.12 -m unittest discover -s tests -t .`: every test, without a model and without a machine.
 
 ## Style
 

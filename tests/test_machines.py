@@ -200,12 +200,13 @@ class MachineTest(unittest.TestCase):
         self.assertFalse((self.box / "made").exists())
 
     def test_cleans_after_sigterm_and_sigint(self) -> None:
+        before = signal.getsignal(signal.SIGINT)
         for number, expected in ((signal.SIGTERM, SystemExit), (signal.SIGINT, KeyboardInterrupt)):
             with self.subTest(number), self.assertRaises(expected), open_machine(self.profile, IMAGE):
                 os.kill(os.getpid(), number)
                 time.sleep(5)
             self.assertFalse((self.box / "made").exists())
-        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+        self.assertIs(signal.getsignal(signal.SIGINT), before)
 
     def test_windows_has_its_own_disk_and_a_local_port(self) -> None:
         (self.box / "windows").touch()

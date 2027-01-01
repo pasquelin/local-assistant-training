@@ -2,17 +2,50 @@
 
 [English](../en/profile.md) · **Français**
 
-Un profil décrit une application. Il vit dans le dépôt de cette application. Le format ci-dessous est une proposition.
+Un profil décrit une application. Il vit dans le dépôt de cette application. Un exemple complet est dans [`examples/library`](../../examples/library).
 
-| Partie | Contenu | Employée par |
+## Fichiers
+
+| Fichier | Contenu | Écrit par |
 |---|---|---|
-| Actions | Nom, but, valeurs, dangers | Moteur et atelier |
-| Vocabulaire | Mots et phrases que les personnes emploient | Moteur |
-| Documents | Pages que l'assistant peut citer | Moteur |
-| Scénarios | Demande, étapes, résultat attendu | Atelier |
-| Lancement | Comment ouvrir l'application dans la machine virtuelle | Atelier |
-| Exemples | Échanges prouvés et relus | Atelier |
-| LoRA | L'ajout entraîné, avec ses mesures | Moteur |
+| `profile.json` | Nom, actions, commandes, machine | Toi |
+| `scenarios/*.json` | Demandes, et ce qui doit être vrai après | Toi |
+| `sets.json` | Le jeu de chaque famille de demandes. Garde-le dans git. | L'atelier |
+| `examples/*.json` | Échanges prouvés et relus. Ils peuvent contenir des données privées. | L'atelier |
+
+## Commandes
+
+Une commande est un programme de l'application, dans n'importe quel langage. Elle lit une valeur JSON et en écrit une. Elle tourne dans le dossier du profil.
+
+| Commande | Nécessaire | Lit | Écrit |
+|---|---|---|---|
+| `version` | Oui | `null` | Un texte : la version de l'application |
+| `reset` | Oui | `start`, `settings` | Rien. Elle met l'application dans son état de départ. |
+| `ask` | Oui | `request`, `language`, `answers`, `approve`, `settings` | `{"answer": "…"}` |
+| `state` | Oui | `null` | L'état de l'application, comme tu veux |
+| `install`, `start`, `stop` | Non | | Rien |
+
+`ask` donne la demande à l'assistant de l'application, et `settings` au moteur. La variable `LOCAL_ASSISTANT_FOLDER` est déjà prête pour le moteur : garde-la.
+
+Pour une machine virtuelle, ajoute `"machine": {"system": "linux", "files": ["app"]}`. Le système est `macos`, `linux` ou `windows`. L'atelier copie seulement ces fichiers.
+
+## Scénarios
+
+```json
+{
+  "id": "extend-dune-fr",
+  "family": "extend-loan",
+  "language": "fr",
+  "request": "Marie a besoin de 10 jours de plus pour Dune",
+  "checks": [{ "path": "loans[id=l-1].daysLeft", "equal": 16 }]
+}
+```
+
+- Toutes les variantes et traductions d'un besoin ont la même `family`.
+- Un contrôle est `equal`, `notEqual`, `exists`, `length` ou `includes`. Il lit l'état, jamais les mots du modèle.
+- Un contrôle doit être faux avant la demande. Sinon, il ne prouve rien.
+- Facultatif : `start` (état de départ), `answers` (aux questions), `approve` (`false` refuse les cartes), `isGuard`.
+- `isGuard` marque une capacité qui ne doit pas changer. Elle n'est jamais apprise. Un LoRA qui la perd est refusé.
 
 ## Trois besoins, trois réponses
 

@@ -116,11 +116,19 @@ class Inside(Place):
         self.engine = self.root + self.shell.separator + "engine"
 
     def copy(self, profile: Profile, files: list[str]) -> None:
+        names = dict.fromkeys(["profile.json", *files])
+        self._send({name: inside(profile.folder, name) for name in names})
+
+    def put(self, file: Path) -> str:
+        """Copies a file of this computer. Gives its path in the machine."""
+        self._send({file.name: file})
+        return self.shell.separator.join([self.root, file.name])
+
+    def _send(self, files: dict[str, Path]) -> None:
         archive = io.BytesIO()
         with tarfile.open(fileobj=archive, mode="w") as content:
-            for name in dict.fromkeys(["profile.json", *files]):
-                inside(profile.folder, name)
-                content.add(profile.folder / name, name)
+            for name, file in files.items():
+                content.add(file, name)
         self._ssh("the copy of the files", self.shell.run(self.root, ["tar", "-xf", "-"]), 600, archive.getvalue())
 
     def run(self, command: list[str], data: Any, seconds: float) -> Any:

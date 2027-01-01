@@ -20,6 +20,10 @@ class Place(ABC):
         """Gives `data` in JSON to the command, and reads the JSON that it writes."""
 
     @abstractmethod
+    def put(self, file: Path) -> str:
+        """Makes a file of this computer available. Gives its path, seen from this place."""
+
+    @abstractmethod
     def exchanges(self) -> str:
         """The text of `training.jsonl`, that the engine writes. Empty if it does not exist."""
 
@@ -61,6 +65,9 @@ class Here(Place):
         finally:
             _end(process)
         return answer(command[0], process.returncode, out, err)
+
+    def put(self, file: Path) -> str:
+        return str(file.resolve())
 
     def exchanges(self) -> str:
         file = Path(self.engine) / "data" / "training.jsonl"

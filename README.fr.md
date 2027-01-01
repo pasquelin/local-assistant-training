@@ -11,13 +11,13 @@
 
 **[English](README.md)** · **Français**
 
-**[Documentation](docs/fr/README.md)** · **[Boucle](docs/fr/loop.md)** · **[Décisions](docs/fr/decisions.md)** · **[Issues](https://github.com/pasquelin/local-assistant-training/issues)**
+**[Documentation](docs/fr/README.md)** · **[Utiliser](docs/fr/use.md)** · **[Boucle](docs/fr/loop.md)** · **[Décisions](docs/fr/decisions.md)** · **[Issues](https://github.com/pasquelin/local-assistant-training/issues)**
 
 </div>
 
 ---
 
-> **État : conception.** Aucune version n'est encore utilisable. Les documents décrivent la cible.
+> **État : première version, depuis le code.** Toute la chaîne marche sur un Mac avec une puce Apple. Les machines virtuelles sont essayées avec Linux, pas avec macOS ni Windows.
 
 ## Ce qu'il fait
 
