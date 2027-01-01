@@ -19,7 +19,10 @@ class Session:
 
     def call(self, name: str, data: Any = None) -> Any:
         command = self.profile.commands.get(name)
-        return self.place.run(command, data, self.seconds[name]) if command else None
+        try:
+            return self.place.run(command, data, self.seconds[name]) if command else None
+        except LateError as error:
+            raise LateError(f"{name}: {error}", name) from None
 
     def __enter__(self) -> "Session":
         self.call("install")
@@ -70,7 +73,8 @@ class Session:
             failures = [why for check in scenario.checks if (why := checks.failure(check, state))]
         except WorkshopError as error:
             failures, self.place.failed = [str(error)], True
-            report["isLate"] = isinstance(error, LateError)
+            if isinstance(error, LateError):
+                report["lateStep"] = error.step
         report.setdefault("seconds", round(time.monotonic() - start, 1))
         report["isRight"], report["failures"] = not failures, failures
         report["exchanges"] = [] if known is None else self.place.exchanges().splitlines()[known:]

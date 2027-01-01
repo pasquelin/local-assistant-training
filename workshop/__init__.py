@@ -8,5 +8,9 @@ class WorkshopError(Exception):
 class LateError(WorkshopError):
     """The time was too short: it says nothing about the quality of an answer."""
 
+    def __init__(self, why: str, step: str = "") -> None:
+        super().__init__(why)
+        self.step = step
+
 
 TOOLS = "install the training tools: pip install -e '.[train,convert]'"

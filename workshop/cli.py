@@ -20,6 +20,8 @@ from .system import leave, signals
 
 @contextmanager
 def place_of(profile: Profile, options: argparse.Namespace) -> Iterator[Place]:
+    if not options.machine and (options.put or options.keep_machine):
+        raise WorkshopError("--put and --keep-machine need --machine")
     if options.machine:
         from .machines import open_machine
 
@@ -181,11 +183,13 @@ def measure(options: argparse.Namespace) -> None:
                         del report["exchanges"]
                         reports[name].append(report)
                         _tell(scenario, report)
-                        # A slow moment must not make the LoRA look better. With it, a late answer is a failure: it may be the cause.
-                        if name == "before" and report.get("isLate"):
+                        # A slow moment must not decide. Only a late answer with the LoRA is a failure: it may be the cause.
+                        late = report.get("lateStep")
+                        if late and (name == "before" or late != "ask"):
+                            more = ", or give more time to the answers with --seconds" if late == "ask" else ""
                             raise WorkshopError(
-                                f"{scenario.id}, without the LoRA: {report['failures'][0]}. Nothing is proved: free the computer, "
-                                "or give more time to the answers with --seconds"
+                                f"{scenario.id}, {'with' if own else 'without'} the LoRA: {report['failures'][0]}. "
+                                f"Nothing is proved: free the computer{more}"
                             )
                         # Without the LoRA, a wrong result is expected.
                         place.failed |= name == "after" and not report["isRight"]
