@@ -60,6 +60,8 @@ elif tool.startswith("qemu-system"):
     wait()
 elif tool == "ssh":
     script = given[-1]
+    if (box / "talks").exists() and "tar" in script:
+        sys.stderr.write("the clock is late\\n" * 20000)
     if (box / "windows").exists():
         sys.stdin.read()
         print("C:\\\\Users\\\\admin\\\\local-assistant")
@@ -134,6 +136,11 @@ class MachineTest(unittest.TestCase):
         file.write_bytes(b"weights")
         with open_machine(self.profile, IMAGE) as place:
             self.assertEqual(Path(place.put(file)).read_bytes(), b"weights")
+            # Many messages do not stop a copy.
+            (self.box / "talks").touch()
+            file.write_bytes(bytes(1_000_000))
+            with mock.patch.object(machines, "COPY", 20):
+                self.assertEqual(Path(place.put(file)).stat().st_size, 1_000_000)
 
     def test_names_one_machine_and_shares_no_folder(self) -> None:
         with open_machine(self.profile, IMAGE) as place:

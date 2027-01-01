@@ -150,6 +150,9 @@ class Checks(unittest.TestCase):
         self.assertIsNotNone(checks.failure({"path": "a", "equal": 1}, {"a": True}))
         self.assertIsNotNone(checks.failure({"path": "a", "equal": None}, {}))
         self.assertIsNone(checks.failure({"path": "a", "exists": False}, {}))
+        several = {"l": [{"b": 1}, {"b": 1, "r": 2}]}
+        self.assertIsNone(checks.failure({"path": "l[b=1].r", "exists": True}, several))
+        self.assertIsNotNone(checks.failure({"path": "l[b=1].r", "exists": False}, several))
         self.assertIsNone(checks.failure({"path": "a", "includes": "b"}, {"a": ["b"]}))
 
 

@@ -11,24 +11,25 @@ OPERATORS = ("equal", "notEqual", "exists", "length", "includes")
 def read(state: Any, path: str, is_any: bool = False) -> Any:
     """`loans[id=l-1].daysLeft`: names, places (`[0]`), or the only item that has a value (`[id=l-1]`).
 
-    With `is_any`, several items can have it: the first one answers.
+    With `is_any`, several items can have it: the first one that has the rest of the path answers.
     """
+    found = [state]
     for part in _parts(path):
-        if isinstance(part, str):
-            state = state.get(part, ABSENT) if isinstance(state, dict) else ABSENT
-        elif not isinstance(state, list):
-            return ABSENT
-        elif isinstance(part, int):
-            state = state[part] if 0 <= part < len(state) else ABSENT
-        else:
-            name, value = part
-            found = [item for item in state if isinstance(item, dict) and _text(item.get(name)) == value]
-            if len(found) > 1 and not is_any:
-                raise WorkshopError(f"{path}: several items have {name}={value}")
-            state = found[0] if found else ABSENT
-        if state is ABSENT:
-            return ABSENT
-    return state
+        found = [own for value in found for own in _step(value, part)]
+        if len(found) > 1 and not is_any:
+            raise WorkshopError(f"{path}: several items have {'='.join(part)}")
+    return found[0] if found else ABSENT
+
+
+def _step(state: Any, part: Any) -> list[Any]:
+    if isinstance(part, str):
+        return [state[part]] if isinstance(state, dict) and part in state else []
+    if not isinstance(state, list):
+        return []
+    if isinstance(part, int):
+        return state[part : part + 1]
+    name, value = part
+    return [item for item in state if isinstance(item, dict) and _text(item.get(name)) == value]
 
 
 def _text(value: Any) -> str:

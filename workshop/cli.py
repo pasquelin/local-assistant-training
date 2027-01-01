@@ -181,7 +181,8 @@ def measure(options: argparse.Namespace) -> None:
                         del report["exchanges"]
                         reports[name].append(report)
                         _tell(scenario, report)
-                        place.failed |= not report["isRight"]
+                        # Without the LoRA, a failure is expected.
+                        place.failed |= name == "after" and not report["isRight"]
     verdict = compare.compare(asked, reports["before"], reports["after"])
     card["measure"] = verdict | {"scale": options.scale, "scenarios": fingerprint([own.fingerprint for _, own in asked])}
     write_json(file, card)

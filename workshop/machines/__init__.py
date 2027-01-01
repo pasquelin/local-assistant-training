@@ -5,6 +5,7 @@ import shutil
 import signal
 import subprocess
 import tarfile
+import tempfile
 import threading
 import time
 import uuid
@@ -126,7 +127,11 @@ class Inside(Place):
     def _send(self, files: dict[str, Path]) -> None:
         """A model has several GB: nothing is kept in memory."""
         script = self.shell.run(self.root, ["tar", "-xf", "-"])
-        with subprocess.Popen(self._command(script), stdin=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        # A pipe for the messages can fill up, and stop the copy.
+        with (
+            tempfile.TemporaryFile() as messages,
+            subprocess.Popen(self._command(script), stdin=subprocess.PIPE, stderr=messages) as process,
+        ):
             limit = threading.Timer(COPY, process.kill)
             limit.start()
             try:
@@ -134,7 +139,9 @@ class Inside(Place):
                 with suppress(BrokenPipeError), process.stdin, tarfile.open(fileobj=process.stdin, mode="w|") as content:
                     for name, file in files.items():
                         content.add(file, name)
-                text = _text(process.stderr.read())
+                process.wait()
+                messages.seek(0)
+                text = _text(messages.read())
             except BaseException:
                 process.kill()
                 raise
