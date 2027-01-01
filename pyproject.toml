@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-assistant-training"
+version = "0.1.0"
+description = "Workshop of local-assistant: play scenarios, prove them, review them, train a LoRA and measure it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+train = ["mlx-lm==0.32.2; platform_system == 'Darwin' and platform_machine == 'arm64'"]
+convert = ["torch", "transformers", "safetensors", "sentencepiece", "numpy", "pyyaml"]
+
+[project.scripts]
+local-assistant-training = "workshop.cli:main"
+
+[tool.setuptools]
+packages = ["workshop", "workshop.machines"]
+
+[tool.setuptools.package-data]
+workshop = ["*.html"]
