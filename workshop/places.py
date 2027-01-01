@@ -8,7 +8,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from . import WorkshopError
+from . import LateError, WorkshopError
 
 
 class Place(ABC):
@@ -67,7 +67,7 @@ class Here(Place):
             out, err = process.communicate(json.dumps(data), timeout=seconds)
         except subprocess.TimeoutExpired:
             _end(process)
-            raise WorkshopError(f"{command[0]} did not answer in {seconds:g} s") from None
+            raise LateError(f"{command[0]} did not answer in {seconds:g} s") from None
         except BaseException:
             _end(process)
             raise

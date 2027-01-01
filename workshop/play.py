@@ -3,7 +3,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from . import WorkshopError, checks
+from . import LateError, WorkshopError, checks
 from .files import fingerprint
 from .places import Place
 from .profile import Profile, Scenario
@@ -70,6 +70,7 @@ class Session:
             failures = [why for check in scenario.checks if (why := checks.failure(check, state))]
         except WorkshopError as error:
             failures, self.place.failed = [str(error)], True
+            report["isLate"] = isinstance(error, LateError)
         report.setdefault("seconds", round(time.monotonic() - start, 1))
         report["isRight"], report["failures"] = not failures, failures
         report["exchanges"] = [] if known is None else self.place.exchanges().splitlines()[known:]

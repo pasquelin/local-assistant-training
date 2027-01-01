@@ -63,6 +63,7 @@ class Trials(Folder):
             report = session.play(profile.scenarios[0])
         self.assertFalse(report["isRight"])
         self.assertIn("did not answer in 0.001 s", str(report["failures"]))
+        self.assertTrue(report["isLate"])
 
     def test_the_state_proves_the_result(self) -> None:
         report = self.play()

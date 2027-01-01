@@ -138,6 +138,28 @@ class Compare(unittest.TestCase):
             with mock.patch.object(cli, "load", return_value=profile), self.assertRaisesRegex(WorkshopError, "already learned"):
                 options.run(options)
 
+    def test_a_late_answer_gives_no_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            profile = library(folder)
+            (folder / "sets.json").write_text('{"extend": "control"}')
+            card = {"file": "l", "sha256": "s", "model": {"modelSha256": "m"}, "data": {"examples": []}}
+            (folder / "lora.json").write_text(json.dumps(card))
+            options = cli.parser().parse_args(["compare", name, "--lora", name])
+            late = {"scenario": "extend-0", "isRight": False, "isLate": True, "failures": ["late"], "seconds": 1, "exchanges": []}
+            session = mock.MagicMock()
+            session.return_value.__enter__.return_value.play.return_value = late
+            session.return_value.__exit__.return_value = None
+            with mock.patch.object(cli, "load", return_value=profile), mock.patch.object(cli, "Session", session):
+                with redirect_stdout(io.StringIO()), self.assertRaisesRegex(WorkshopError, "nothing is proved"):
+                    options.run(options)
+            self.assertNotIn("measure", json.loads((folder / "lora.json").read_text()))
+
+    def test_a_time_without_sense_is_refused(self) -> None:
+        for wrong in ("0", "-1", "nan", "inf", "1e10", "soon"):
+            with self.subTest(wrong), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                cli.parser().parse_args(["play", ".", "--seconds", wrong])
+
 
 if __name__ == "__main__":
     unittest.main()

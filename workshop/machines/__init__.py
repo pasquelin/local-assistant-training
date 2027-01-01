@@ -15,7 +15,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from .. import WorkshopError
+from .. import LateError, WorkshopError
 from ..files import inside, read_json, write_json
 from ..places import Place, answer
 from ..profile import Machine, Profile
@@ -158,7 +158,7 @@ class Inside(Place):
                 self._ssh("its end", self.shell.kill(self.root), 60)
             except WorkshopError as error:
                 why += f", and it may still run: {error}"
-            raise WorkshopError(why) from None
+            raise LateError(why) from None
         return answer(command[0], done.returncode, _text(done.stdout), _text(done.stderr))
 
     def exchanges(self) -> str:

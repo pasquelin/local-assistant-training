@@ -181,6 +181,9 @@ def measure(options: argparse.Namespace) -> None:
                         del report["exchanges"]
                         reports[name].append(report)
                         _tell(scenario, report)
+                        # A late answer is not a wrong one: a slow moment must not decide.
+                        if report.get("isLate"):
+                            raise WorkshopError(f"{scenario.id} was late: nothing is proved. Raise --seconds, or free the computer")
                         # Without the LoRA, a wrong result is expected.
                         place.failed |= name == "after" and not report["isRight"]
     verdict = compare.compare(asked, reports["before"], reports["after"])
@@ -211,7 +214,7 @@ def parser() -> argparse.ArgumentParser:
 
     def add_place(command: argparse.ArgumentParser) -> None:
         command.add_argument("--settings", type=Path, help="settings of the engine, in a JSON file")
-        command.add_argument("--seconds", type=float, default=SECONDS["ask"], help=f"longest time for one answer, default: {SECONDS['ask']}")
+        command.add_argument("--seconds", type=seconds, default=SECONDS["ask"], help=f"longest time for one answer, default: {SECONDS['ask']}")
         command.add_argument("--machine", metavar="IMAGE", help="play in a new virtual machine, made from this local image")
         command.add_argument("--put", type=Path, nargs="+", default=[], metavar="FILE", help="also copy these files in the machine")
         command.add_argument("--keep-machine", action="store_true", help="keep the machine after a failure")
@@ -246,6 +249,12 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--lora", type=Path, required=True, help="folder written by train")
     command.add_argument("--scale", type=float, default=1.0)
     add_place(command)
+    return own
+
+
+def seconds(text: str) -> float:
+    if not 1 <= (own := float(text)) <= 86400:
+        raise argparse.ArgumentTypeError("from 1 to 86400 seconds")
     return own
 
 

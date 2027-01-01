@@ -71,7 +71,7 @@ Options de `play` et de `compare`.
 | `--settings` | Réglages du moteur par défaut | Fichier JSON du moteur |
 | `--machine` | Cet ordinateur | Image d'une machine virtuelle |
 | `--put` | Rien | Autres fichiers à copier dans la machine |
-| `--seconds` | 900 | Temps le plus long pour une réponse. Augmentez-le si l’ordinateur est lent ou occupé : une réponse en retard est un échec |
+| `--seconds` | 900 | Temps le plus long pour une réponse. Augmentez-le si l’ordinateur est lent ou occupé : une réponse en retard est un échec, et elle arrête `compare` sans verdict. De 1 à 86400 |
 | `--keep-machine` | Non | Garde la machine après un échec |
 | `--only` | Tous les scénarios | Noms de scénarios, pour `play` |
 | `--set` | Tous les jeux | `train`, `tune` ou `control`, pour `play` |
