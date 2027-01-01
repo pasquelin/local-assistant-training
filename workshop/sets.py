@@ -36,13 +36,14 @@ def split(profile: Profile) -> dict[str, str]:
 def _refuse_copies(scenarios: Iterable[Scenario]) -> None:
     seen: dict[str, Scenario] = {}
     for own in scenarios:
-        other = seen.setdefault(_same(own), own)
+        other = seen.setdefault(request(own.request), own)
         if other.family != own.family:
             raise WorkshopError(f"{other.id} and {own.id} have the same request in two families")
 
 
-def _same(scenario: Scenario) -> str:
-    return " ".join(scenario.request.casefold().split())
+def request(text: str) -> str:
+    """The same request, whatever its spaces and its capitals, without its words."""
+    return fingerprint(" ".join(text.casefold().split()))
 
 
 def _refuse_mixed(profiles: list[Profile]) -> None:
@@ -51,7 +52,7 @@ def _refuse_mixed(profiles: list[Profile]) -> None:
     for profile in profiles:
         sets = split(profile)
         for own in profile.scenarios:
-            if seen.setdefault(_same(own), sets[own.family]) != sets[own.family]:
+            if seen.setdefault(request(own.request), sets[own.family]) != sets[own.family]:
                 raise WorkshopError(f"{profile.name}, {own.id}: another profile has the same request in another set")
 
 
@@ -75,7 +76,7 @@ def export(given: list[tuple[Profile, list[dict[str, Any]]]], folder: Path, end:
             if any(step["wrote"][-1:] != [end] for step in example["steps"]):
                 raise WorkshopError(f"{example['scenario']}: the model that wrote it has other words than the model to train")
             models |= {step["modelSha256"] for step in example["steps"]}
-            used.append({"profile": profile.name, "scenario": example["scenario"], "content": example["review"]["content"]})
+            used.append({"profile": profile.name, "scenario": example["scenario"], "request": request(example["request"]), "content": example["review"]["content"]})
             for step in example["steps"]:
                 # When the engine cut the reasoning, a part of the answer is not of the model.
                 if not step["isHelped"]:

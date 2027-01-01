@@ -18,7 +18,7 @@ from .. import WorkshopError
 from ..files import inside, read_json, write_json
 from ..places import Place, answer
 from ..profile import Machine, Profile
-from ..system import alone, signals
+from ..system import alone, leave, signals
 from .shells import Posix, Windows
 
 HOME = Path.home() / ".cache" / "local-assistant-training"
@@ -121,7 +121,7 @@ class Inside(Place):
     def put(self, file: Path) -> str:
         """Copies a file of this computer. Gives its path in the machine."""
         self._send({file.name: file})
-        return self.shell.separator.join([self.root, file.name])
+        return self.shell.separator.join([self.root, "profile", file.name])
 
     def _send(self, files: dict[str, Path]) -> None:
         """A model has several GB: nothing is kept in memory."""
@@ -190,7 +190,7 @@ def open_machine(profile: Profile, image: str, keep_on_failure: bool = False) ->
     if os.name != "posix":
         raise WorkshopError("a machine opens from macOS or Linux only")
     busy = "the workshop already uses a machine: wait for its end"
-    with alone(HOME / "machines.lock", busy), signals(_leave):
+    with alone(HOME / "machines.lock", busy), signals(leave):
         _delete_abandoned()
         if (free := shutil.disk_usage(HOME).free) < FREE:
             raise WorkshopError(f"a machine needs 20 GB free, this disk has {free // 10**9} GB")
@@ -216,8 +216,10 @@ def open_machine(profile: Profile, image: str, keep_on_failure: bool = False) ->
                 try:
                     if keep_on_failure and (place.failed or isinstance(problem, Exception)) and driver.exists():
                         _keep(driver)
+                        kept = f"the machine is kept. To delete it: {driver.delete_command}"
                         if problem:
-                            raise WorkshopError(f"the machine is kept. To delete it: {driver.delete_command}")
+                            raise WorkshopError(kept)
+                        print(kept, flush=True)
                     else:
                         _delete(driver)
                 except WorkshopError as error:
@@ -280,7 +282,3 @@ def call(command: list[str], seconds: float, environment: dict[str, str] | None 
 
 def _text(content: bytes) -> str:
     return content.decode("utf-8", errors="replace")
-
-
-def _leave(number: int, _: Any) -> None:
-    raise KeyboardInterrupt if number == signal.SIGINT else SystemExit(128 + number)

@@ -30,13 +30,21 @@ def alone(file: Path, busy: str | None = None) -> Iterator[None]:
         yield
 
 
+def leave(number: int, _: Any) -> None:
+    """Ends the program by its `finally` blocks."""
+    raise KeyboardInterrupt if number == signal.SIGINT else SystemExit(128 + number)
+
+
 @contextmanager
 def signals(action: Any) -> Iterator[None]:
     """Python only lets its main thread choose what a signal does."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
-    numbers = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    numbers = [signal.SIGINT, signal.SIGTERM]
+    # `nohup` ignores the end of the terminal: this choice stays.
+    if hasattr(signal, "SIGHUP") and signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
+        numbers.append(signal.SIGHUP)
     before = {number: signal.signal(number, action) for number in numbers}
     try:
         yield

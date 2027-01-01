@@ -15,6 +15,7 @@ from .files import file_fingerprint, fingerprint, read_json, write_json
 from .places import Here, Place
 from .play import Session, version
 from .profile import Profile, Scenario, load
+from .system import leave, signals
 
 
 @contextmanager
@@ -27,7 +28,7 @@ def place_of(profile: Profile, options: argparse.Namespace) -> Iterator[Place]:
                 place.put(file)
             yield place
     else:
-        with tempfile.TemporaryDirectory(prefix="workshop-") as folder:
+        with signals(leave), tempfile.TemporaryDirectory(prefix="workshop-") as folder:
             yield Here(profile.folder, Path(folder))
 
 
@@ -38,10 +39,14 @@ def settings_of(options: argparse.Namespace) -> dict[str, Any]:
     return own
 
 
-def version_of(profile: Profile, options: argparse.Namespace) -> str:
+def versions_of(profiles: list[Profile], options: argparse.Namespace) -> list[str]:
     """An application that only runs in a machine cannot tell its version here: the person gives it."""
-    if options.version:
-        return options.version
+    if options.version and len(options.version) != len(profiles):
+        raise WorkshopError("give one version for each profile, in the same order")
+    return options.version or [_version(profile) for profile in profiles]
+
+
+def _version(profile: Profile) -> str:
     with tempfile.TemporaryDirectory(prefix="workshop-") as folder:
         return version(profile, Here(profile.folder, Path(folder)))
 
@@ -87,7 +92,7 @@ def review(options: argparse.Namespace) -> None:
     from .words import Words
 
     profile = load(options.profile)
-    own, words = version_of(profile, options), Words(options.base)
+    [own], words = versions_of([profile], options), Words(options.base)
     if options.page:
         from .review_page import serve
 
@@ -102,14 +107,15 @@ def prepare(options: argparse.Namespace) -> None:
     from .words import Words
 
     given, waiting = [], []
-    for profile in [load(folder) for folder in options.profile]:
-        now, accepted = version_of(profile, options), []
+    profiles = [load(folder) for folder in options.profile]
+    for profile, now in zip(profiles, versions_of(profiles, options), strict=True):
+        accepted, known = [], {own.id for own in profile.scenarios}
         for name in examples.names(profile):
             example = examples.load(profile, name)
             state, why = examples.status(profile, example, now)
             if state == "accepted":
                 accepted.append(example)
-            elif not examples.teaches(example) or (example["review"] or {}).get("state") == "refused":
+            elif name not in known or not examples.teaches(example) or (example["review"] or {}).get("state") == "refused":
                 print(f"left out: {name}")
             else:
                 waiting.append(f"{name}: {why}")
@@ -157,10 +163,13 @@ def measure(options: argparse.Namespace) -> None:
         "modelSha256": card["model"]["modelSha256"],
         "scale": options.scale,
     }
-    asked: list[tuple[str, Scenario]] = []
+    learned = {own["request"] for own in card["data"]["examples"]}
+    controls = [(profile, sets.control(profile)) for profile in profiles]
+    asked = [(profile.name, own) for profile, scenarios in controls for own in scenarios]
+    if old := [own.id for _, own in asked if sets.request(own.request) in learned]:
+        raise WorkshopError(f"this LoRA already learned {', '.join(old)}: nothing would be proved")
     reports: dict[str, list[dict[str, Any]]] = {"before": [], "after": []}
-    for profile, scenarios in [(profile, sets.control(profile)) for profile in profiles]:
-        asked += [(profile.name, own) for own in scenarios]
+    for profile, scenarios in controls:
         with place_of(profile, options) as place:
             lora["file"] = place.put(options.lora / card["file"])
             for name, own in (("before", None), ("after", lora)):
@@ -172,6 +181,7 @@ def measure(options: argparse.Namespace) -> None:
                         del report["exchanges"]
                         reports[name].append(report)
                         _tell(scenario, report)
+                        place.failed |= not report["isRight"]
     verdict = compare.compare(asked, reports["before"], reports["after"])
     card["measure"] = verdict | {"scale": options.scale, "scenarios": fingerprint([own.fingerprint for _, own in asked])}
     write_json(file, card)
@@ -205,7 +215,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--keep-machine", action="store_true", help="keep the machine after a failure")
 
     def add_version(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--version", help="version of the application, if it does not run on this computer")
+        command.add_argument("--version", nargs="+", help="version of the application, if it does not run on this computer")
 
     add("check", check, "Checks a profile, and gives its sets")
     command = add("play", play, "Plays the scenarios, and keeps the last trial of each")

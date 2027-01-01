@@ -1,11 +1,12 @@
 """Converts an MLX LoRA for the engine, with the official converter of llama.cpp."""
+import importlib.util
 import json
 import runpy
 import subprocess
 import sys
 from pathlib import Path
 
-from . import WorkshopError
+from . import TOOLS, WorkshopError
 
 
 def to_peft(source: Path, target: Path) -> int:
@@ -32,6 +33,10 @@ def to_peft(source: Path, target: Path) -> int:
 def check_converter(converter: Path) -> None:
     if not (converter / "convert_lora_to_gguf.py").exists():
         raise WorkshopError(f"{converter} is not the folder of llama.cpp")
+    if not (converter / "conversion" / "qwen.py").exists():
+        raise WorkshopError(f"{converter} has another version of llama.cpp than the one of the engine")
+    if any(importlib.util.find_spec(name) is None for name in ("torch", "transformers", "safetensors")):
+        raise WorkshopError(TOOLS)
 
 
 def convert(adapter: Path, base: Path, converter: Path, file: Path) -> None:

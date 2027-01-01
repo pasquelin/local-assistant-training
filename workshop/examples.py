@@ -37,7 +37,11 @@ def keep(profile: Profile, report: dict[str, Any]) -> Example:
     scenario = profile.scenario(report["scenario"])
     file = _file(profile, scenario.id)
     with alone(_lock(profile)):
-        old = load(profile, scenario.id) if file.exists() else None
+        try:
+            old = load(profile, scenario.id)
+        except WorkshopError:
+            # Absent or damaged: this trial replaces it.
+            old = None
         try:
             steps = [_step(line) for line in report["exchanges"]]
         except WorkshopError:

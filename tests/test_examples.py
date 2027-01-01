@@ -102,6 +102,11 @@ class Keep(Folder):
             examples.keep(self.profile, trial(self.profile) | {"exchanges": ['{"read": [1']})
         self.assertEqual(examples.names(self.profile), [])
 
+    def test_a_damaged_example_is_replaced_by_the_next_trial(self) -> None:
+        (self.profile.examples / "extend-0.json").write_text("<<<<<<< HEAD")
+        examples.keep(self.profile, trial(self.profile))
+        self.assertEqual(self.problem(), "nobody reviewed it")
+
     def test_a_name_never_leaves_the_folder(self) -> None:
         for name in ("../outside", "a/b"):
             with self.subTest(name), self.assertRaises(WorkshopError):

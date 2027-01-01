@@ -24,7 +24,6 @@ class Session:
     def __enter__(self) -> "Session":
         self.call("install")
         self.version = version(self.profile, self.place)
-        self.known = len(self.place.exchanges().splitlines())
         try:
             self.call("start", {"settings": self.settings})
         except BaseException:
@@ -46,13 +45,15 @@ class Session:
             "time": datetime.now(UTC).isoformat(timespec="seconds"),
             "proof": proof(self.profile, scenario, self.version),
         }
-        start = time.monotonic()
+        known, start = None, time.monotonic()
         try:
             self.call("reset", {"start": scenario.start, "settings": self.settings})
             # A check that is already true proves nothing.
             state = self.call("state")
             if not scenario.is_guard and all(checks.failure(check, state) is None for check in scenario.checks):
                 raise WorkshopError("the checks already pass before the request")
+            # After the reset: an application can erase its files there.
+            known = len(self.place.exchanges().splitlines())
             start = time.monotonic()
             said = self.call("ask", {
                 "request": scenario.request,
@@ -71,8 +72,7 @@ class Session:
             failures = [str(error)]
         report.setdefault("seconds", round(time.monotonic() - start, 1))
         report["isRight"], report["failures"] = not failures, failures
-        lines = self.place.exchanges().splitlines()
-        report["exchanges"], self.known = lines[self.known:], len(lines)
+        report["exchanges"] = [] if known is None else self.place.exchanges().splitlines()[known:]
         return report
 
 

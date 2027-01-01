@@ -1,12 +1,14 @@
 import io
+import json
+import signal
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from workshop import WorkshopError, cli, examples, train
-from workshop.system import alone
+from workshop import WorkshopError, cli, examples, sets, train
+from workshop.system import alone, leave, signals
 
 from .test_examples import END, TOKENS, VERSION, library, trial
 
@@ -71,7 +73,15 @@ class Train(unittest.TestCase):
                 options.run(options)
             llama.mkdir()
             (llama / "convert_lora_to_gguf.py").touch()
-            with self.assertRaisesRegex(WorkshopError, "no.gguf does not exist"):
+            with self.assertRaisesRegex(WorkshopError, "another version of llama.cpp"):
+                options.run(options)
+            (llama / "conversion").mkdir()
+            (llama / "conversion" / "qwen.py").touch()
+            tools = mock.patch("importlib.util.find_spec", return_value=None)
+            with tools, self.assertRaisesRegex(WorkshopError, "install the training tools"):
+                options.run(options)
+            tools = mock.patch("importlib.util.find_spec", return_value=True)
+            with tools, self.assertRaisesRegex(WorkshopError, "no.gguf does not exist"):
                 options.run(options)
             run.assert_not_called()
 
@@ -91,6 +101,13 @@ class Train(unittest.TestCase):
             with alone(self.folder / "lock", "busy"):
                 pass
 
+    @unittest.skipUnless(hasattr(signal, "SIGHUP"), "only where a terminal can end")
+    def test_nohup_stays_deaf_to_the_end_of_the_terminal(self) -> None:
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGHUP, before)
+        with signals(leave):
+            self.assertIs(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+
     def test_stops_alone_without_progress(self) -> None:
         measures = [{"loss": own} for own in (3, 1, 2, 2)]
         self.assertTrue(train._is_over(measures, 2))
@@ -99,6 +116,20 @@ class Train(unittest.TestCase):
     def test_an_option_without_sense_is_refused(self) -> None:
         with self.assertRaisesRegex(WorkshopError, "rate"):
             train.Options(rate=0)
+
+
+class Compare(unittest.TestCase):
+    def test_a_request_already_learned_proves_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            profile = library(folder)
+            (folder / "sets.json").write_text('{"extend": "control"}')
+            learned = {"request": sets.request(" extend the LOAN of The Blue Boat")}
+            card = {"file": "l", "sha256": "s", "model": {"modelSha256": "m"}, "data": {"examples": [learned]}}
+            (folder / "lora.json").write_text(json.dumps(card))
+            options = cli.parser().parse_args(["compare", name, "--lora", name])
+            with mock.patch.object(cli, "load", return_value=profile), self.assertRaisesRegex(WorkshopError, "already learned"):
+                options.run(options)
 
 
 if __name__ == "__main__":

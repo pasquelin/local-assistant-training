@@ -1,5 +1,6 @@
 """The machines, with false tools: nothing starts for real."""
 import base64
+import io
 import json
 import os
 import signal
@@ -9,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -127,6 +129,12 @@ class MachineTest(unittest.TestCase):
         self.assertEqual(self.entries(), [])
         self.assertFalse((self.box / "made").exists())
 
+    def test_a_copied_file_is_where_it_says(self) -> None:
+        file = self.box / "lora.gguf"
+        file.write_bytes(b"weights")
+        with open_machine(self.profile, IMAGE) as place:
+            self.assertEqual(Path(place.put(file)).read_bytes(), b"weights")
+
     def test_names_one_machine_and_shares_no_folder(self) -> None:
         with open_machine(self.profile, IMAGE) as place:
             name = place.driver.name
@@ -180,11 +188,13 @@ class MachineTest(unittest.TestCase):
         self.assertFalse((self.box / "calls").exists())
 
     def test_keeps_a_failed_machine_only_when_asked(self) -> None:
-        with open_machine(self.profile, IMAGE, keep_on_failure=True) as place:
+        said = io.StringIO()
+        with redirect_stdout(said), open_machine(self.profile, IMAGE, keep_on_failure=True) as place:
             place.failed = True
         self.assertIn("stop", self.orders())
         self.assertNotIn("delete", self.orders())
         self.assertEqual([file.name for file in place.driver.folder.glob("key*")], [])
+        self.assertIn(f"tart delete {place.driver.name}", said.getvalue())
         with self.assertRaisesRegex(WorkshopError, "tart delete lat-.*Before that: broken"):
             with open_machine(self.profile, IMAGE, keep_on_failure=True):
                 raise WorkshopError("broken")

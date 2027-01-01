@@ -1,6 +1,8 @@
 import json
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -78,6 +80,40 @@ class Trials(Folder):
         with self.assertRaisesRegex(WorkshopError, "did not answer"):
             here.run([sys.executable, "app.py", "ask"], {"request": "It waits"}, 0.5)
 
+    def test_a_program_left_behind_is_stopped_too(self) -> None:
+        here = Here(self.folder, self.folder / "engine")
+        command = [sys.executable, "-c", "import subprocess; print(subprocess.Popen(['sleep', '60']).pid, file=open('child', 'w'))"]
+        with self.assertRaisesRegex(WorkshopError, "did not answer"):
+            here.run(command, None, 2)
+        child = int((self.folder / "child").read_text())
+        with self.assertRaises(ProcessLookupError):
+            for _ in range(100):
+                os.kill(child, 0)
+                time.sleep(0.05)
+
+    def test_a_letter_of_another_alphabet_is_a_failure_not_a_crash(self) -> None:
+        here = Here(self.folder, self.folder / "engine")
+        with self.assertRaisesRegex(WorkshopError, "did not write JSON"):
+            here.run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(bytes([201]))"], None, 30)
+
+    def test_a_reset_that_erases_the_engine_loses_no_exchange(self) -> None:
+        self.write([scenario("dune")])
+        profile, here = load(self.folder), Here(self.folder, self.folder / "engine")
+        file = self.folder / "engine" / "data" / "training.jsonl"
+        file.parent.mkdir(parents=True)
+        run = here.run
+
+        def erase_then_write(command: list[str], data: object, seconds: float) -> object:
+            if command[-1] == "reset":
+                file.unlink(missing_ok=True)
+            if command[-1] == "ask":
+                file.write_text("one\ntwo\n")
+            return run(command, data, seconds)
+
+        here.run = erase_then_write
+        with Session(profile, here, {}) as session:
+            self.assertEqual([session.play(profile.scenarios[0])["exchanges"] for _ in range(2)], [["one", "two"]] * 2)
+
     def test_any_change_gives_another_proof(self) -> None:
         first = self.play()["proof"]
         self.assertNotEqual(first["scenario"], self.play(request="Another")["proof"]["scenario"])
@@ -108,6 +144,7 @@ class Checks(unittest.TestCase):
         self.assertIs(checks.read(state, "loans[9].id"), checks.ABSENT)
         with self.assertRaisesRegex(WorkshopError, "several"):
             checks.read(state, "loans[isLate=true]")
+        self.assertIsNone(checks.failure({"path": "loans[isLate=true].id", "exists": True}, state))
 
     def test_true_is_not_one_and_absent_is_not_a_value(self) -> None:
         self.assertIsNotNone(checks.failure({"path": "a", "equal": 1}, {"a": True}))
@@ -151,7 +188,7 @@ class Export(Folder):
 
     def example(self, name: str, *steps: tuple[int, bool]) -> dict[str, object]:
         lines = [{"modelSha256": "m", "read": [1], "wrote": [2, end], "isHelped": helped} for end, helped in steps]
-        return {"scenario": name, "family": name, "steps": lines, "review": {"content": name}}
+        return {"scenario": name, "family": name, "request": f"Extend {name}", "steps": lines, "review": {"content": name}}
 
     def whole(self) -> Profile:
         return self.profile("one", [scenario("a"), scenario("b"), scenario("c")], {"a": "train", "b": "tune", "c": "control"})

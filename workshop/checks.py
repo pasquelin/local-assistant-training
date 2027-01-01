@@ -8,8 +8,11 @@ ABSENT = object()
 OPERATORS = ("equal", "notEqual", "exists", "length", "includes")
 
 
-def read(state: Any, path: str) -> Any:
-    """`loans[id=l-1].daysLeft`: names, places (`[0]`), or the only item that has a value (`[id=l-1]`)."""
+def read(state: Any, path: str, is_any: bool = False) -> Any:
+    """`loans[id=l-1].daysLeft`: names, places (`[0]`), or the only item that has a value (`[id=l-1]`).
+
+    With `is_any`, several items can have it: the first one answers.
+    """
     for part in _parts(path):
         if isinstance(part, str):
             state = state.get(part, ABSENT) if isinstance(state, dict) else ABSENT
@@ -20,7 +23,7 @@ def read(state: Any, path: str) -> Any:
         else:
             name, value = part
             found = [item for item in state if isinstance(item, dict) and _text(item.get(name)) == value]
-            if len(found) > 1:
+            if len(found) > 1 and not is_any:
                 raise WorkshopError(f"{path}: several items have {name}={value}")
             state = found[0] if found else ABSENT
         if state is ABSENT:
@@ -69,7 +72,7 @@ def validate(check: Any) -> None:
 
 def failure(check: dict[str, Any], state: Any) -> str | None:
     """Why this check fails, or nothing."""
-    path, own = check["path"], read(state, check["path"])
+    path, own = check["path"], read(state, check["path"], "exists" in check)
     shown = "absent" if own is ABSENT else repr(own)
     if "exists" in check:
         passed = (own is not ABSENT) == check["exists"]

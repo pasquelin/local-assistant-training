@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 from abc import ABC, abstractmethod
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +57,7 @@ class Here(Place):
         environment = os.environ | {"LOCAL_ASSISTANT_FOLDER": self.engine}
         try:
             process = subprocess.Popen(
-                command, cwd=self.folder, env=environment, text=True, encoding="utf-8",
+                command, cwd=self.folder, env=environment, text=True, encoding="utf-8", errors="replace",
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 start_new_session=True,
             )
@@ -65,9 +66,11 @@ class Here(Place):
         try:
             out, err = process.communicate(json.dumps(data), timeout=seconds)
         except subprocess.TimeoutExpired:
-            raise WorkshopError(f"{command[0]} did not answer in {seconds:g} s") from None
-        finally:
             _end(process)
+            raise WorkshopError(f"{command[0]} did not answer in {seconds:g} s") from None
+        except BaseException:
+            _end(process)
+            raise
         return answer(command[0], process.returncode, out, err)
 
     def put(self, file: Path) -> str:
@@ -75,15 +78,15 @@ class Here(Place):
 
     def exchanges(self) -> str:
         file = Path(self.engine) / "data" / "training.jsonl"
-        return file.read_text(encoding="utf-8") if file.exists() else ""
+        return file.read_text(encoding="utf-8", errors="replace") if file.exists() else ""
 
 
 def _end(process: subprocess.Popen[str]) -> None:
-    """Also ends what the command started, if it did not answer in time."""
-    if process.poll() is not None:
-        return
+    """Also ends what the command started, even if the command itself ended before."""
     if os.name == "posix":
-        os.killpg(process.pid, signal.SIGKILL)
+        with suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
     else:
         process.kill()
-    process.communicate()
+    with suppress(subprocess.TimeoutExpired):
+        process.communicate(timeout=10)
