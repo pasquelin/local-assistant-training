@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Review</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#d0d4da, #3c424b); --soft: light-dark(#f4f5f7, #22262c);
+  --quiet: light-dark(#56606c, #a5afbb); --main: light-dark(#0b57b7, #8ab8ff); }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 20rem 1fr; font: 1rem/1.5 system-ui, sans-serif; }
+header { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+h1 { font-size: 1.1rem; margin: 0; }
+h2 { font-size: 1.3rem; margin: 0; overflow-wrap: anywhere; }
+h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
+h4 { font-size: .875rem; margin: .75rem 0 .25rem; color: var(--quiet); }
+#count { margin-left: auto; }
+.quiet { color: var(--quiet); font-size: .875rem; }
+nav { overflow: auto; border-right: 1px solid var(--line); }
+ul { list-style: none; margin: 0; padding: 0; }
+li { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; }
+li button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: .5rem 1rem; }
+li button[aria-current] { background: var(--soft); box-shadow: inset 4px 0 var(--main); }
+li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+main { overflow: auto; padding: 1rem 1.5rem 2rem; }
+pre, textarea { font: .875rem/1.5 ui-monospace, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: .75rem; margin: 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate; }
+pre.answer { font-family: inherit; font-size: 1rem; }
+pre.call { border-left: 4px solid var(--main); }
+textarea { width: 100%; min-height: 16rem; }
+textarea ~ button { margin: .5rem .5rem 0 0; }
+button, select { font: inherit; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: -2px; }
+#tools { position: sticky; top: -1rem; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 0; background: Canvas; }
+#message { font-weight: 600; }
+summary { cursor: pointer; }
+@media (max-width: 50rem) { body { grid-template: auto 12rem 1fr / 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="Review"></h1>
+  <span class="quiet" id="reviewer"></span>
+  <span class="quiet" id="count"></span>
+  <select id="filter">
+    <option value="waiting" data-t="To review"></option>
+    <option value="" data-t="All"></option>
+    <option value="accepted" data-t="Accepted"></option>
+    <option value="refused" data-t="Refused"></option>
+    <option value="blocked" data-t="Blocked"></option>
+  </select>
+</header>
+<nav><ul id="list"></ul></nav>
+<main>
+  <p id="message" role="status"></p>
+  <div id="tools" hidden>
+    <button id="accept" data-t="Accept (A)"></button>
+    <button id="correct" data-t="Correct (C)"></button>
+    <button id="refuse" data-t="Refuse (R)"></button>
+    <button id="previous" data-t="Previous (K)"></button>
+    <button id="next" data-t="Next (J)"></button>
+  </div>
+  <article id="detail"></article>
+</main>
+<script>
+"use strict";
+const FRENCH = {
+  "Review": "Relecture", "To review": "À relire", "All": "Tous", "Accepted": "Acceptés", "Refused": "Refusés", "Blocked": "Bloqués",
+  "waiting": "à relire", "accepted": "accepté", "refused": "refusé", "blocked": "bloqué",
+  "Accept (A)": "Accepter (A)", "Correct (C)": "Corriger (C)", "Correct": "Corriger", "Refuse (R)": "Refuser (R)", "Previous (K)": "Précédent (K)", "Next (J)": "Suivant (J)",
+  "Filter": "Filtre", "Reviewer: ": "Relecteur : ", "Request": "Demande", "Step": "Étape", "The model read": "Le modèle a lu",
+  "reasoning": "Raisonnement", "call": "Appel d’une action", "answer": "Réponse",
+  "Save (Ctrl+Enter)": "Enregistrer (Ctrl+Entrée)", "Cancel (Escape)": "Annuler (Échap)",
+  "Do not change the calls of actions.": "Ne changez pas les appels d’actions.",
+  "Nothing to show.": "Rien à afficher.", "Loading…": "Chargement…",
+  "Abandon this correction?": "Abandonner cette correction ?",
+  "The program does not answer. Start it again.": "Le programme ne répond pas. Relancez-le.",
+  "the token is wrong": "L’adresse n’est pas complète. Copiez-la à nouveau depuis le terminal.",
+  "the text is too long": "Le texte est trop long.",
+  "nobody reviewed it": "Personne ne l’a relu.", "it changed after its review": "Il a changé après sa relecture.",
+  "the reviewer refused it": "Le relecteur l’a refusé.", "the trial failed": "L’essai a échoué.",
+  "the proof is out of date: the version of the application changed": "La preuve est périmée : la version de l’application a changé.",
+  "the proof is out of date: the actions changed": "La preuve est périmée : les actions ont changé.",
+  "the proof is out of date: the scenario changed": "La preuve est périmée : le scénario a changé.",
+  "it does not match its scenario": "Il ne correspond pas à son scénario.",
+  "the local model wrote nothing": "Le modèle local n’a rien écrit.", "another model wrote it": "Un autre modèle l’a écrit.",
+  "the engine helped the model": "Le moteur a aidé le modèle.",
+  "this example changed since you opened it: read it again": "Cet exemple a changé depuis son ouverture : relisez-le.",
+  "the calls of actions must stay the same, or the proof is lost": "Les appels d’actions doivent rester identiques, sinon la preuve ne vaut plus.",
+  "the end of the reasoning must stay": "La fin du raisonnement (</think>) doit rester.",
+  "the model cannot write this text": "Le modèle ne peut pas écrire ce texte.",
+};
+const isFrench = navigator.language.toLowerCase().startsWith("fr");
+const t = text => isFrench && FRENCH[text] || text;
+const $ = id => document.getElementById(id);
+const make = (tag, text = "", kind = "") => Object.assign(document.createElement(tag), { textContent: text, className: kind });
+
+let all = [], visible = [], current = null, opened = null, editor = null, isBusy = false;
+
+async function call(name, body) {
+  let answer;
+  try {
+    answer = await fetch("/api/examples" + (name === null ? "" : "/" + encodeURIComponent(name)), {
+      method: body ? "POST" : "GET",
+      headers: { "X-Token": location.hash.slice(1), ...(body && { "Content-Type": "application/json" }) },
+      body: body && JSON.stringify(body),
+    });
+  } catch { throw new Error("The program does not answer. Start it again."); }
+  const found = await answer.json();
+  if (!answer.ok) throw new Error(found.error);
+  return found;
+}
+
+const say = text => { $("message").textContent = t(text); };
+
+function fill(row, one) {
+  row.replaceChildren(make("span", one.scenario), make("span", one.request, "quiet"), make("span", `${one.language} · ${t(one.state)}`, "quiet"));
+}
+
+function count() {
+  $("count").textContent = `${all.filter(one => one.state === "waiting").length} / ${all.length} ${t("waiting")}`;
+}
+
+function list() {
+  visible = all.filter(one => !$("filter").value || one.state === $("filter").value);
+  $("list").replaceChildren(...visible.map(one => {
+    const item = make("li"), row = make("button");
+    fill(row, one);
+    row.onclick = () => open(one.scenario);
+    one.row = row;
+    item.append(row);
+    return item;
+  }));
+  count();
+  if (visible.length) open(visible[0].scenario);
+  else { close(); say("Nothing to show."); }
+}
+
+function close() {
+  current = opened = editor = null;
+  $("detail").replaceChildren();
+  $("tools").hidden = true;
+}
+
+const mayLeave = () => !editor || editor.value === editor.defaultValue || confirm(t("Abandon this correction?"));
+
+async function open(name) {
+  if (isBusy || !mayLeave()) return;
+  const before = visible.find(one => one.scenario === current);
+  before?.row.removeAttribute("aria-current");
+  close();
+  current = name;
+  const { row } = visible.find(one => one.scenario === name);
+  row.setAttribute("aria-current", "true");
+  row.scrollIntoView({ block: "nearest" });
+  say("Loading…");
+  try {
+    const found = await call(name);
+    if (current !== name) return;
+    say("");
+    show(found);
+  } catch (error) { if (current === name) { say(error.message); $("tools").hidden = false; buttons(); } }
+}
+
+function show(found) {
+  opened = found;
+  editor = null;
+  const one = all.find(one => one.scenario === found.scenario);
+  Object.assign(one, { state: found.state, why: found.why, request: found.request });
+  fill(one.row, one);
+  count();
+  const nodes = [make("h2", found.scenario)];
+  if (found.why) nodes.push(make("p", t(found.why)));
+  if (found.review) nodes.push(make("p", `${t(found.review.state)} · ${found.review.reviewer} · ${new Date(found.review.time).toLocaleString()}`, "quiet"));
+  nodes.push(make("h4", t("Request")), make("pre", found.request, "answer"));
+  found.steps.forEach((step, place) => {
+    const read = make("details");
+    read.open = place > 0 && step.read.length < 4000;
+    read.append(make("summary", t("The model read")), make("pre", step.read));
+    const wrote = make("div");
+    wrote.append(...step.parts.flatMap(part => [make("h4", t(part.kind)), make("pre", part.text, part.kind)]));
+    const change = make("button", t("Correct"));
+    change.onclick = () => edit(place);
+    step.wrote = wrote;
+    nodes.push(make("h3", `${t("Step")} ${place + 1} / ${found.steps.length}`), read, wrote);
+    if (found.steps.length > 1) nodes.push(make("p"), change);
+  });
+  $("detail").replaceChildren(...nodes);
+  $("tools").hidden = false;
+  buttons();
+}
+
+function buttons() {
+  $("accept").disabled = isBusy || !opened || !!editor || ["blocked", "accepted"].includes(opened.state);
+  $("refuse").disabled = isBusy || !opened || !!editor || opened.state === "refused";
+  $("correct").disabled = isBusy || !opened?.steps.length || !!editor;
+}
+
+function edit(place) {
+  if (isBusy || !opened || !mayLeave()) return;
+  if (editor) show(opened);
+  const save = make("button", t("Save (Ctrl+Enter)")), cancel = make("button", t("Cancel (Escape)"));
+  editor = make("textarea");
+  editor.defaultValue = opened.steps[place].text;
+  editor.spellcheck = false;
+  editor.setAttribute("aria-label", `${t("Step")} ${place + 1}`);
+  save.onclick = () => {
+    if (editor.value === editor.defaultValue) show(opened);
+    else act({ action: "correct", step: place, text: editor.value });
+  };
+  cancel.onclick = () => { if (mayLeave()) show(opened); };
+  editor.onkeydown = event => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) save.click();
+    if (event.key === "Escape") cancel.click();
+  };
+  opened.steps[place].wrote.replaceChildren(make("p", t("Do not change the calls of actions."), "quiet"), editor, save, cancel);
+  editor.focus();
+  buttons();
+}
+
+async function act(body) {
+  if (isBusy || !opened) return;
+  isBusy = true;
+  buttons();
+  let isDone = false;
+  try {
+    show(await call(opened.scenario, { ...body, content: opened.content }));
+    isDone = true;
+    say("");
+  } catch (error) { say(error.message); }
+  isBusy = false;
+  buttons();
+  if (isDone && body.action !== "correct") move(1, one => one.state === "waiting");
+}
+
+function move(way, wanted = () => true) {
+  let place = visible.findIndex(one => one.scenario === current) + way;
+  while (visible[place] && !wanted(visible[place])) place += way;
+  if (visible[place]) open(visible[place].scenario);
+}
+
+const KEYS = { a: "accept", c: "correct", r: "refuse", k: "previous", j: "next" };
+$("accept").onclick = () => act({ action: "accept" });
+$("refuse").onclick = () => act({ action: "refuse" });
+$("correct").onclick = () => edit(opened.steps.length - 1);
+$("previous").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+document.onkeydown = event => {
+  // A key held down must not accept examples that nobody read.
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("textarea, select")) return;
+  const button = $(KEYS[event.key.toLowerCase()]);
+  if (button && !$("tools").hidden) { event.preventDefault(); button.click(); }
+};
+
+document.documentElement.lang = isFrench ? "fr" : "en";
+document.title = t("Review");
+document.querySelectorAll("[data-t]").forEach(node => { node.textContent = t(node.dataset.t); });
+$("filter").setAttribute("aria-label", t("Filter"));
+let filter = $("filter").value;
+$("filter").onchange = () => {
+  if (isBusy || !mayLeave()) { $("filter").value = filter; return; }
+  filter = $("filter").value;
+  editor = null;
+  list();
+};
+say("Loading…");
+call(null).then(found => {
+  all = found.examples;
+  $("reviewer").textContent = `${t("Reviewer: ")}${found.reviewer}`;
+  say("");
+  list();
+}).catch(error => say(error.message));
+</script>
+</body>
+</html>

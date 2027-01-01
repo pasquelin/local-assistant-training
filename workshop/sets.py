@@ -42,25 +42,35 @@ def _refuse_copies(scenarios: Iterable[Scenario]) -> None:
             raise WorkshopError(f"{other.id} and {own.id} have the same request in two families")
 
 
-def export(profiles: list[Profile], examples: list[list[dict[str, Any]]], folder: Path) -> dict[str, Any]:
-    """Writes the sets to learn and to tune, for one or several applications. All or nothing."""
+def export(profiles: list[Profile], examples: list[list[dict[str, Any]]], folder: Path, end: int) -> dict[str, Any]:
+    """Writes the sets to learn and to tune, for one or several applications. All or nothing.
+
+    A stronger model can write the examples, if it has the same words: `end` is the number that ends an
+    answer in the model to train.
+    """
     lines: dict[str, list[str]] = {"train": [], "tune": []}
-    used = []
+    used: list[dict[str, str]] = []
+    models: set[str] = set()
     for profile, own in zip(profiles, examples, strict=True):
         sets = split(profile)
         for example in own:
             name = sets[example["family"]]
             if name not in lines:
                 continue
+            if any(step["wrote"][-1:] != [end] for step in example["steps"]):
+                raise WorkshopError(f"{example['scenario']}: the model that wrote it has other words than the model to train")
+            models |= {step["modelSha256"] for step in example["steps"]}
             used.append({"profile": profile.name, "scenario": example["scenario"], "content": example["review"]["content"]})
             for step in example["steps"]:
-                lines[name].append(json.dumps({"read": step["read"], "wrote": step["wrote"]}))
+                # When the engine cut the reasoning, a part of the answer is not of the model.
+                if not step["isHelped"]:
+                    lines[name].append(json.dumps({"read": step["read"], "wrote": step["wrote"]}))
     for name, own in lines.items():
         if not own:
             raise WorkshopError(f"the set {name} is empty: add families of scenarios, then play and review them")
     for name, own in lines.items():
         write_text(folder / f"{name}.jsonl", "\n".join(own) + "\n")
-    report = {"examples": used, "learned": len(lines["train"]), "tuned": len(lines["tune"]), "fingerprint": fingerprint(used)}
+    report = {"writtenBy": sorted(models), "examples": used, "learned": len(lines["train"]), "tuned": len(lines["tune"]), "fingerprint": fingerprint(used)}
     write_json(folder / "data.json", report)
     return report
 

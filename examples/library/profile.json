@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "Little Library",
+  "actions": "application.json",
+  "commands": {
+    "version": ["python3", "app.py", "version"],
+    "reset": ["python3", "app.py", "reset"],
+    "ask": ["python3", "app.py", "ask"],
+    "state": ["python3", "app.py", "state"]
+  }
+}

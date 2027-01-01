@@ -1,0 +1,237 @@
+"""Commands of the workshop. Nothing starts alone: each step is a command."""
+import argparse
+import getpass
+import json
+import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from . import WorkshopError, compare, examples, sets
+from .files import file_fingerprint, fingerprint, read_json, write_json
+from .places import Here, Place
+from .play import Session
+from .profile import Profile, Scenario, load
+
+
+@contextmanager
+def place_of(profile: Profile, options: argparse.Namespace) -> Iterator[Place]:
+    if options.machine:
+        from .machines import open_machine
+
+        with open_machine(profile, options.machine, options.keep_machine) as place:
+            yield place
+    else:
+        with tempfile.TemporaryDirectory(prefix="workshop-") as folder:
+            yield Here(profile.folder, Path(folder))
+
+
+def settings_of(options: argparse.Namespace) -> dict[str, Any]:
+    own = read_json(options.settings) if options.settings else {}
+    if not isinstance(own, dict):
+        raise WorkshopError(f"{options.settings} must be an object")
+    return own
+
+
+def version_of(profile: Profile) -> str:
+    with tempfile.TemporaryDirectory(prefix="workshop-") as folder:
+        version = Here(profile.folder, Path(folder)).run(profile.commands["version"], None, 60)
+    return str(version)
+
+
+def check(options: argparse.Namespace) -> None:
+    profile = load(options.profile)
+    names = sets.split(profile)
+    count = {name: sum(names[own.family] == name for own in profile.scenarios) for name in sets.SHARES}
+    print(f"{profile.name}: {len(profile.scenarios)} scenarios, {len(set(names))} families")
+    print(", ".join(f"{name} {number}" for name, number in count.items()))
+
+
+def play(options: argparse.Namespace) -> None:
+    profile = load(options.profile)
+    names = sets.split(profile)
+    chosen = [profile.scenario(name) for name in options.only] if options.only else profile.scenarios
+    chosen = [own for own in chosen if options.set in (None, names[own.family])]
+    if not chosen:
+        raise WorkshopError("no scenario to play")
+    settings = settings_of(options)
+    settings = settings | {"log": settings.get("log", {}) | {"training": True}}
+    right = 0
+    with place_of(profile, options) as place, Session(profile, place, settings, "") as session:
+        for scenario in chosen:
+            report = session.play(scenario)
+            models = {json.loads(line)["modelSha256"] for line in report["exchanges"]}
+            # A request of the control set is never an example: nobody can learn it by mistake.
+            if names[scenario.family] != "control":
+                examples.keep(profile, report, models.pop() if len(models) == 1 else "")
+            right += report["isRight"]
+            _tell(scenario, report)
+        if right < len(chosen) and options.machine:
+            place.failed = True  # type: ignore[attr-defined]
+    print(f"{right} of {len(chosen)} right")
+
+
+def _tell(scenario: Scenario, report: dict[str, Any]) -> None:
+    mark = "✓" if report["isRight"] else "✗"
+    print(f"{mark} {scenario.id} ({report['seconds']} s) {scenario.request}", flush=True)
+    for why in report["failures"]:
+        print(f"    {why}", flush=True)
+
+
+def review(options: argparse.Namespace) -> None:
+    from .words import Words
+
+    profile = load(options.profile)
+    version, words = version_of(profile), Words(options.base)
+    if options.page:
+        from .review_page import serve
+
+        serve(profile, version, words, options.reviewer)
+    else:
+        from .review_terminal import review as ask
+
+        ask(profile, version, words, options.reviewer)
+
+
+def prepare(options: argparse.Namespace) -> None:
+    from .words import Words
+
+    profiles = [load(folder) for folder in options.profile]
+    accepted: list[list[dict[str, Any]]] = []
+    waiting = []
+    for profile in profiles:
+        version, own = version_of(profile), []
+        for name in examples.names(profile):
+            example = examples.load(profile, name)
+            state, why = examples.status(profile, example, version)
+            if state == "accepted":
+                own.append(example)
+            elif state == "waiting" or (state == "blocked" and example["review"]):
+                waiting.append(f"{name}: {why}")
+        accepted.append(own)
+    if waiting:
+        raise WorkshopError("review these examples first:\n  " + "\n  ".join(waiting))
+    report = sets.export(profiles, accepted, options.to, Words(options.base).end)
+    print(f"{report['learned']} answers to learn, {report['tuned']} to tune, in {options.to}")
+
+
+def train(options: argparse.Namespace) -> None:
+    from .convert import convert
+    from .train import Options
+    from .train import train as run
+
+    fields = {name: getattr(options, name) for name in Options.__dataclass_fields__ if getattr(options, name) is not None}
+    data = read_json(options.data / "data.json")
+    result = run(options.data, options.base, options.to, Options(**fields))
+    file = options.to / "lora.gguf"
+    print("conversion…", flush=True)
+    convert(options.to, options.base, options.converter, file)
+    card = {
+        "file": file.name,
+        "sha256": file_fingerprint(file),
+        "model": {"name": options.base.name, "modelSha256": file_fingerprint(options.model)},
+        "license": options.license,
+        "data": data,
+        "training": result,
+        "measure": None,
+    }
+    write_json(options.to / "lora.json", card)
+    print(f"{file}: compare it before any use")
+
+
+def measure(options: argparse.Namespace) -> None:
+    """Plays the control set twice, in the same place, then writes the verdict in the card of the LoRA."""
+    profiles, file = [load(folder) for folder in options.profile], options.lora / "lora.json"
+    card, settings = read_json(file), settings_of(options)
+    lora = {
+        "file": str((options.lora / card["file"]).resolve()),
+        "sha256": card["sha256"],
+        "modelSha256": card["model"]["modelSha256"],
+        "scale": options.scale,
+    }
+    asked, reports = [], {"before": [], "after": []}
+    for profile in profiles:
+        scenarios = sets.control(profile)
+        asked += scenarios
+        with place_of(profile, options) as place:
+            if options.machine:
+                lora["file"] = place.put(options.lora / card["file"])  # type: ignore[attr-defined]
+            for name, own in (("before", None), ("after", lora)):
+                print(f"{profile.name}, {'with' if own else 'without'} the LoRA", flush=True)
+                models = settings.get("models", {}) | {"lora": own}
+                with Session(profile, place, settings | {"models": models}, card["sha256"] if own else "") as session:
+                    for scenario in scenarios:
+                        report = session.play(scenario)
+                        del report["exchanges"]
+                        reports[name].append(report)
+                        _tell(scenario, report)
+    verdict = compare.compare(asked, reports["before"], reports["after"])
+    card["measure"] = verdict | {"scale": options.scale, "scenarios": fingerprint([own.fingerprint for own in asked])}
+    write_json(file, card)
+    write_json(options.lora / "measure.json", {"verdict": verdict, **reports})
+    right = verdict["right"]
+    print(f"{right['before']} of {verdict['asked']} right without, {right['after']} with")
+    if not verdict["isBetter"]:
+        raise WorkshopError(f"do not use this LoRA: {verdict['reason']}")
+    print("This LoRA is better. Settings of the engine:")
+    print(json.dumps({"models": {"lora": lora}}, indent=2))
+
+
+def parser() -> argparse.ArgumentParser:
+    own = argparse.ArgumentParser(prog="local-assistant-training", description=__doc__)
+    commands = own.add_subparsers(required=True, metavar="command")
+
+    def add(name: str, run: Any, about: str, many: bool = False) -> argparse.ArgumentParser:
+        command = commands.add_parser(name, help=about, description=about)
+        command.set_defaults(run=run)
+        if name != "train":
+            command.add_argument("profile", type=Path, nargs="+" if many else None, help="folder of the profile")
+        return command
+
+    def add_place(command: argparse.ArgumentParser) -> None:
+        command.add_argument("--settings", type=Path, help="settings of the engine, in a JSON file")
+        command.add_argument("--machine", metavar="IMAGE", help="play in a new virtual machine, made from this local image")
+        command.add_argument("--keep-machine", action="store_true", help="keep the machine after a failure")
+
+    add("check", check, "Checks a profile, and gives its sets")
+    command = add("play", play, "Plays the scenarios, and keeps the last trial of each")
+    command.add_argument("--only", nargs="+", metavar="SCENARIO")
+    command.add_argument("--set", choices=list(sets.SHARES))
+    add_place(command)
+    command = add("review", review, "Accepts, corrects or refuses each proved example")
+    command.add_argument("--base", type=Path, required=True, help="folder of the original model")
+    command.add_argument("--reviewer", default=getpass.getuser())
+    command.add_argument("--page", action="store_true", help="in a page of this computer")
+    command = add("prepare", prepare, "Writes the sets to learn and to tune, from the accepted examples", many=True)
+    command.add_argument("--base", type=Path, required=True)
+    command.add_argument("--to", type=Path, required=True)
+    command = add("train", train, "Trains a LoRA, or continues after a stop, then converts it")
+    command.add_argument("data", type=Path, help="folder written by prepare")
+    command.add_argument("--base", type=Path, required=True)
+    command.add_argument("--model", type=Path, required=True, help="GGUF file of this model, that the engine uses")
+    command.add_argument("--converter", type=Path, required=True, help="folder of llama.cpp")
+    command.add_argument("--to", type=Path, required=True)
+    command.add_argument("--license", default="MIT")
+    for name, kind in (("steps", int), ("layers", int), ("rank", int), ("scale", float), ("rate", float), ("tail", int), ("every", int), ("patience", int), ("seed", int)):
+        command.add_argument(f"--{name}", type=kind)
+    command = add("compare", measure, "Compares the model with and without the LoRA, on requests never learned", many=True)
+    command.add_argument("--lora", type=Path, required=True, help="folder written by train")
+    command.add_argument("--scale", type=float, default=1.0)
+    add_place(command)
+    return own
+
+
+def main() -> None:
+    options = parser().parse_args()
+    try:
+        options.run(options)
+    except WorkshopError as error:
+        sys.exit(f"error: {error}")
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()
