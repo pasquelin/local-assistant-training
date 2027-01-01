@@ -13,7 +13,7 @@ from typing import Any
 from . import WorkshopError, compare, examples, sets
 from .files import file_fingerprint, fingerprint, read_json, write_json
 from .places import Here, Place
-from .play import Session, version
+from .play import SECONDS, Session, version
 from .profile import Profile, Scenario, load
 from .system import leave, signals
 
@@ -69,7 +69,7 @@ def play(options: argparse.Namespace) -> None:
     settings = settings_of(options)
     settings = settings | {"log": settings.get("log", {}) | {"training": True}}
     right = 0
-    with place_of(profile, options) as place, Session(profile, place, settings) as session:
+    with place_of(profile, options) as place, Session(profile, place, settings, options.seconds) as session:
         for scenario in chosen:
             report = session.play(scenario)
             # A request of the control set is never an example: nobody can learn it by mistake.
@@ -175,7 +175,7 @@ def measure(options: argparse.Namespace) -> None:
             for name, own in (("before", None), ("after", lora)):
                 print(f"{profile.name}, {'with' if own else 'without'} the LoRA", flush=True)
                 models = settings.get("models", {}) | {"lora": own}
-                with Session(profile, place, settings | {"models": models}) as session:
+                with Session(profile, place, settings | {"models": models}, options.seconds) as session:
                     for scenario in scenarios:
                         report = session.play(scenario)
                         del report["exchanges"]
@@ -211,6 +211,7 @@ def parser() -> argparse.ArgumentParser:
 
     def add_place(command: argparse.ArgumentParser) -> None:
         command.add_argument("--settings", type=Path, help="settings of the engine, in a JSON file")
+        command.add_argument("--seconds", type=float, default=SECONDS["ask"], help=f"longest time for one answer, default: {SECONDS['ask']}")
         command.add_argument("--machine", metavar="IMAGE", help="play in a new virtual machine, made from this local image")
         command.add_argument("--put", type=Path, nargs="+", default=[], metavar="FILE", help="also copy these files in the machine")
         command.add_argument("--keep-machine", action="store_true", help="keep the machine after a failure")

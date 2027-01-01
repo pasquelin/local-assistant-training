@@ -14,12 +14,12 @@ SECONDS = {"install": 1800, "start": 300, "reset": 120, "ask": 900, "state": 60,
 class Session:
     """The application, open in one place. Use it with `with`: it always stops."""
 
-    def __init__(self, profile: Profile, place: Place, settings: dict[str, Any]) -> None:
-        self.profile, self.place, self.settings = profile, place, settings
+    def __init__(self, profile: Profile, place: Place, settings: dict[str, Any], ask: float = SECONDS["ask"]) -> None:
+        self.profile, self.place, self.settings, self.seconds = profile, place, settings, SECONDS | {"ask": ask}
 
     def call(self, name: str, data: Any = None) -> Any:
         command = self.profile.commands.get(name)
-        return self.place.run(command, data, SECONDS[name]) if command else None
+        return self.place.run(command, data, self.seconds[name]) if command else None
 
     def __enter__(self) -> "Session":
         self.call("install")

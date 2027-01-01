@@ -71,6 +71,7 @@ Options de `play` et de `compare`.
 | `--settings` | Réglages du moteur par défaut | Fichier JSON du moteur |
 | `--machine` | Cet ordinateur | Image d'une machine virtuelle |
 | `--put` | Rien | Autres fichiers à copier dans la machine |
+| `--seconds` | 900 | Temps le plus long pour une réponse. Augmentez-le si l’ordinateur est lent ou occupé : une réponse en retard est un échec |
 | `--keep-machine` | Non | Garde la machine après un échec |
 | `--only` | Tous les scénarios | Noms de scénarios, pour `play` |
 | `--set` | Tous les jeux | `train`, `tune` ou `control`, pour `play` |
@@ -93,7 +94,7 @@ Elles sont dans le code, pas dans une option.
 | Valeur | Quantité |
 |---|---|
 | Part de chaque jeu | 70 % pour apprendre, 15 % pour régler, 15 % pour comparer. Par famille, jamais par demande. |
-| Durée maximale d'une commande | `install` 30 min, `ask` 15 min, `start` 5 min, `reset` 2 min, les autres 1 min |
+| Durée maximale d'une commande, sauf une réponse | `install` 30 min, `start` 5 min, `reset` 2 min, les autres 1 min |
 | Ouverture d'une machine, copie de ses fichiers | 10 min, 30 min |
 | Place libre demandée | 2 Go pour un entraînement, 20 Go pour une machine |
 | Mémoire demandée par un entraînement | 1,5 fois le poids du modèle, plus 4 Go. Le total doit tenir dans les trois quarts de la mémoire du Mac. |

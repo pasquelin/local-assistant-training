@@ -57,6 +57,13 @@ class Folder(unittest.TestCase):
 
 
 class Trials(Folder):
+    def test_a_late_answer_is_a_failure_with_its_reason(self) -> None:
+        profile = load(self.folder)
+        with Session(profile, Here(self.folder, self.folder / "engine"), {}, 0.001) as session:
+            report = session.play(profile.scenarios[0])
+        self.assertFalse(report["isRight"])
+        self.assertIn("did not answer in 0.001 s", str(report["failures"]))
+
     def test_the_state_proves_the_result(self) -> None:
         report = self.play()
         self.assertTrue(report["isRight"], report)

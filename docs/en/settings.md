@@ -71,6 +71,7 @@ Options of `play` and `compare`.
 | `--settings` | Settings of the engine by default | JSON file of the engine |
 | `--machine` | This computer | Image of a virtual machine |
 | `--put` | Nothing | Other files to copy in the machine |
+| `--seconds` | 900 | Longest time for one answer. Raise it if the computer is slow or busy: a late answer is a failure |
 | `--keep-machine` | No | Keeps the machine after a failure |
 | `--only` | All the scenarios | Names of scenarios, for `play` |
 | `--set` | All the sets | `train`, `tune` or `control`, for `play` |
@@ -93,7 +94,7 @@ They are in the code, not in an option.
 | Value | Amount |
 |---|---|
 | Share of each set | 70 % to learn, 15 % to tune, 15 % to compare. By family, never by request. |
-| Longest time of a command | `install` 30 min, `ask` 15 min, `start` 5 min, `reset` 2 min, the others 1 min |
+| Longest time of a command, except an answer | `install` 30 min, `start` 5 min, `reset` 2 min, the others 1 min |
 | Opening of a machine, copy of its files | 10 min, 30 min |
 | Free space needed | 2 GB for a training, 20 GB for a machine |
 | Memory needed by a training | 1.5 times the weights of the model, plus 4 GB. It must fit in three quarters of the memory of the Mac. |
