@@ -4,6 +4,7 @@ import signal
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import fields
 from pathlib import Path
 from unittest import mock
 
@@ -112,6 +113,12 @@ class Train(unittest.TestCase):
         measures = [{"loss": own} for own in (3, 1, 2, 2)]
         self.assertTrue(train._is_over(measures, 2))
         self.assertFalse(train._is_over(measures, 3))
+
+    def test_the_documents_give_the_real_default_values(self) -> None:
+        for language in ("en", "fr"):
+            page = (Path(__file__).parents[1] / "docs" / language / "settings.md").read_text(encoding="utf-8")
+            for field in fields(train.Options):
+                self.assertIn(f"| `--{field.name}` | {field.default} |", page)
 
     def test_an_option_without_sense_is_refused(self) -> None:
         with self.assertRaisesRegex(WorkshopError, "rate"):
