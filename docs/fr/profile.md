@@ -27,7 +27,7 @@ Une commande est un programme de l'application, dans n'importe quel langage. Ell
 
 `ask` donne la demande à l'assistant de l'application, et `settings` au moteur. La variable `LOCAL_ASSISTANT_FOLDER` est déjà prête pour le moteur : garde-la.
 
-Pour une machine virtuelle, ajoute `"machine": {"system": "linux", "files": ["app"]}`. Le système est `macos`, `linux` ou `windows`. L'atelier copie seulement ces fichiers.
+Pour une machine virtuelle, ajoute `"machine": {"system": "linux", "files": ["app"]}`. Le système est `macos`, `linux` ou `windows`. L'atelier copie seulement ces fichiers. `"memory": 8` donne les Go de la machine.
 
 ## Scénarios
 

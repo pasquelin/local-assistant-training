@@ -48,6 +48,13 @@ class Prepare(unittest.TestCase):
         self.assertEqual(names, ["extend-0"])
         self.assertIn("left out: extend-1", text)
 
+    def test_a_trial_that_teaches_nothing_is_left_out(self) -> None:
+        self.decide("extend-0", True)
+        own = trial(self.profile, "extend-1")
+        for report in (own | {"isRight": False}, trial(self.profile, "extend-1", isHelped=True)):
+            examples.keep(self.profile, report)
+            self.assertEqual(self.prepare()[0], ["extend-0"])
+
 
 class Train(unittest.TestCase):
     def setUp(self) -> None:

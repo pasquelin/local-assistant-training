@@ -27,7 +27,7 @@ A command is a program of the application, in any language. It reads one JSON va
 
 `ask` gives the request to the assistant of the application, and `settings` to the engine. The variable `LOCAL_ASSISTANT_FOLDER` is already set for the engine: keep it.
 
-To run in a virtual machine, add `"machine": {"system": "linux", "files": ["app"]}`. The system is `macos`, `linux` or `windows`. The workshop copies only these files.
+To run in a virtual machine, add `"machine": {"system": "linux", "files": ["app"]}`. The system is `macos`, `linux` or `windows`. The workshop copies only these files. `"memory": 8` gives the GB of the machine.
 
 ## Scenarios
 

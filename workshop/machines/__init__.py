@@ -1,16 +1,16 @@
 """A machine made for one trial, then deleted. The workshop only touches the machines that it made."""
-import io
 import json
 import os
 import shutil
 import signal
 import subprocess
 import tarfile
+import threading
 import time
 import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +27,8 @@ USER = "admin"
 FREE = 20 * 10**9
 OPENING = 600
 """Seconds given to a machine to answer."""
+COPY = 1800
+"""Seconds given to a copy."""
 
 
 class Driver(ABC):
@@ -122,11 +124,23 @@ class Inside(Place):
         return self.shell.separator.join([self.root, file.name])
 
     def _send(self, files: dict[str, Path]) -> None:
-        archive = io.BytesIO()
-        with tarfile.open(fileobj=archive, mode="w") as content:
-            for name, file in files.items():
-                content.add(file, name)
-        self._ssh("the copy of the files", self.shell.run(self.root, ["tar", "-xf", "-"]), 600, archive.getvalue())
+        """A model has several GB: nothing is kept in memory."""
+        script = self.shell.run(self.root, ["tar", "-xf", "-"])
+        with subprocess.Popen(self._command(script), stdin=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            limit = threading.Timer(COPY, process.kill)
+            limit.start()
+            try:
+                # A machine that stops reading says why in its own message.
+                with suppress(BrokenPipeError), process.stdin, tarfile.open(fileobj=process.stdin, mode="w|") as content:
+                    for name, file in files.items():
+                        content.add(file, name)
+                text = _text(process.stderr.read())
+            except BaseException:
+                process.kill()
+                raise
+            finally:
+                limit.cancel()
+        answer("the copy of the files", process.returncode, "", text)
 
     def run(self, command: list[str], data: Any, seconds: float) -> Any:
         try:
@@ -153,6 +167,9 @@ class Inside(Place):
         return done.stdout
 
     def _call(self, script: str, seconds: float, data: bytes) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(self._command(script), input=data, capture_output=True, timeout=seconds)
+
+    def _command(self, script: str) -> list[str]:
         folder = self.driver.folder
         options = {
             "BatchMode": "yes", "IdentitiesOnly": "yes", "IdentityAgent": "none", "ConnectTimeout": "10",
@@ -161,7 +178,7 @@ class Inside(Place):
         }
         command = ["ssh", "-F", "none", "-T", "-i", str(folder / "key"), "-p", str(self.port)]
         command += [part for name, value in options.items() for part in ("-o", f"{name}={value}")]
-        return subprocess.run([*command, f"{USER}@{self.host}", script], input=data, capture_output=True, timeout=seconds)
+        return [*command, f"{USER}@{self.host}", script]
 
 
 @contextmanager

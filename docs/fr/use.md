@@ -29,10 +29,11 @@ Il faut aussi :
 | Jouer les scénarios, et prouver les résultats | `local-assistant-training play PROFIL --settings moteur.json` |
 | Relire chaque exemple prouvé | `local-assistant-training review PROFIL --base MODÈLE --page` |
 | Écrire les jeux d'entraînement et de réglage | `local-assistant-training prepare PROFIL --base MODÈLE --to donnees` |
-| Entraîner, puis convertir | `local-assistant-training train donnees --base MODÈLE --model MOTEUR.gguf --converter LLAMA --to lora` |
+| Entraîner, puis convertir | `local-assistant-training train donnees --base MODÈLE --model MOTEUR.gguf --converter LLAMA --to lora --license LICENCE` |
 | Comparer, avec et sans | `local-assistant-training compare PROFIL --lora lora --settings moteur.json` |
 
 - `moteur.json` contient les [réglages du moteur](https://github.com/pasquelin/local-assistant/blob/main/docs/fr/settings.md).
+- `prepare` met de côté, et nomme, chaque exemple refusé ou raté. Un seul exemple sans relecture valide arrête tout.
 - `prepare` et `compare` acceptent plusieurs profils : le LoRA est alors commun à ces applications.
 - Ctrl+C arrête un entraînement. La même commande le continue.
 - `compare` affiche les réglages à donner au moteur, seulement si le LoRA est meilleur.
@@ -51,7 +52,9 @@ L'atelier refuse un modèle qui n'a pas les mêmes mots que le modèle à entra�
 
 - Dans le terminal sans `--page`. Avec `--page`, dans une page que seul cet ordinateur peut ouvrir.
 - Tu peux corriger un texte. Tu ne peux pas changer l'appel d'une action : la preuve ne serait plus vraie.
-- Chaque changement annule l'accord précédent.
+- Chaque changement annule l'accord précédent. Rejouer un scénario remplace son exemple, avec ses corrections.
+- `--reviewer NOM` donne le nom écrit avec l'accord. `EDITOR` choisit l'éditeur de texte du terminal.
+- Si l'application ne tourne pas sur cet ordinateur, donne sa version avec `--version`.
 
 ## Machine virtuelle
 
@@ -66,5 +69,5 @@ Ajoute `--machine IMAGE` à `play` ou à `compare`. L'image doit déjà être su
 Pour obtenir une image Tart : `TART_HOME=~/.cache/local-assistant-training/vm tart pull IMAGE`.
 
 - Une machine garde son accès au réseau. N'y mets que des données fictives.
-- Les modèles ne sont pas copiés. Les commandes du profil doivent les donner au moteur.
+- `--put FICHIER…` copie d'autres fichiers à côté du profil : le moteur, ses modèles.
 - `--keep-machine` garde la machine après un échec, pour la regarder.

@@ -1,16 +1,20 @@
 """A fictional library, and its commands for the workshop. Its state is one file.
 
-`python app.py version | reset | ask | state`: JSON comes in, JSON goes out.
+`python app.py install | version | reset | ask | state`: JSON comes in, JSON goes out.
 """
 import asyncio
 import json
 import os
 import sys
+import tarfile
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("LOCAL_ASSISTANT_FOLDER", HERE)) / "library.json"
+# In a machine, the SDK, the engine and the models are copied beside this file.
+sys.path += map(str, HERE.glob("local_assistant-*.whl"))
+ENGINE = HERE / "engine-program"
 
 
 class Library:
@@ -135,6 +139,19 @@ def reset(given: dict[str, Any]) -> None:
     save(data | {"reminders": [], "done": []} | (given.get("start") or {}))
 
 
+def install() -> None:
+    for archive in HERE.glob("local-assistant-*.tar.gz"):
+        with tarfile.open(archive) as content:
+            content.extractall(ENGINE, filter="data")
+
+
+def settings(given: dict[str, Any]) -> dict[str, Any]:
+    own = given["settings"] | {"language": given["language"]}
+    if any(HERE.glob("*.gguf")):
+        own["models"] = {"folder": str(HERE)} | own.get("models", {})
+    return own
+
+
 async def ask(given: dict[str, Any]) -> dict[str, Any]:
     from local_assistant import LocalAssistant, Text
 
@@ -157,9 +174,9 @@ async def ask(given: dict[str, Any]) -> dict[str, Any]:
         return [[answers.pop(0) if answers else "I do not know"] for _ in questions]
 
     async with await LocalAssistant.start(
-        program=os.environ.get("LOCAL_ASSISTANT", "local-assistant"),
+        program=os.environ.get("LOCAL_ASSISTANT") or next(ENGINE.rglob("local-assistant"), "local-assistant"),
         application=application,
-        settings=given["settings"] | {"language": given["language"]},
+        settings=settings(given),
         run=run,
         approve=approve,
         ask=reply,
@@ -174,6 +191,8 @@ def main() -> None:
     order, given = sys.argv[1], json.load(sys.stdin)
     if order == "version":
         result: Any = "1.0"
+    elif order == "install":
+        result = install()
     elif order == "reset":
         result = reset(given)
     elif order == "state":

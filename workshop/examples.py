@@ -93,6 +93,11 @@ def status(profile: Profile, example: Example, version: str) -> tuple[str, str |
     return "accepted", None
 
 
+def teaches(example: Example) -> bool:
+    """A failed trial teaches nothing, nor an answer that the engine cut."""
+    return example["report"].get("isRight") is True and not all(step["isHelped"] for step in example["steps"])
+
+
 def summaries(profile: Profile, version: str) -> list[dict[str, Any]]:
     """Every example without its exchanges. A file that cannot be read is blocked, never hidden."""
     found = []

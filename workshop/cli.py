@@ -109,7 +109,7 @@ def prepare(options: argparse.Namespace) -> None:
             state, why = examples.status(profile, example, now)
             if state == "accepted":
                 accepted.append(example)
-            elif not example["report"].get("isRight") or (example["review"] or {}).get("state") == "refused":
+            elif not examples.teaches(example) or (example["review"] or {}).get("state") == "refused":
                 print(f"left out: {name}")
             else:
                 waiting.append(f"{name}: {why}")

@@ -29,10 +29,11 @@ You also need:
 | Play the scenarios, and prove the results | `local-assistant-training play PROFILE --settings engine.json` |
 | Review each proved example | `local-assistant-training review PROFILE --base MODEL --page` |
 | Write the sets to learn and to tune | `local-assistant-training prepare PROFILE --base MODEL --to data` |
-| Train, then convert | `local-assistant-training train data --base MODEL --model ENGINE.gguf --converter LLAMA --to lora` |
+| Train, then convert | `local-assistant-training train data --base MODEL --model ENGINE.gguf --converter LLAMA --to lora --license LICENCE` |
 | Compare, with and without | `local-assistant-training compare PROFILE --lora lora --settings engine.json` |
 
 - `engine.json` holds the [settings of the engine](https://github.com/pasquelin/local-assistant/blob/main/docs/en/settings.md).
+- `prepare` leaves out, and names, each example that was refused or that failed. One example without a valid review stops everything.
 - `prepare` and `compare` accept several profiles: the LoRA is then common to these applications.
 - Ctrl+C stops a training. The same command continues it.
 - `compare` shows the settings to give to the engine, only if the LoRA is better.
@@ -51,7 +52,9 @@ The workshop refuses a model that has other words than the model to train. Check
 
 - In the terminal without `--page`. With `--page`, in a page that only this computer can open.
 - You can correct a text. You cannot change a call of an action: the proof would no longer be true.
-- Each change cancels the former agreement.
+- Each change cancels the former agreement. To play a scenario again replaces its example, with its corrections.
+- `--reviewer NAME` gives the name written with the agreement. `EDITOR` chooses the text editor of the terminal.
+- If the application does not run on this computer, give its version with `--version`.
 
 ## Virtual machine
 
@@ -66,5 +69,5 @@ Add `--machine IMAGE` to `play` or `compare`. The image must already be on the c
 To get a Tart image: `TART_HOME=~/.cache/local-assistant-training/vm tart pull IMAGE`.
 
 - A machine keeps its access to the network. Put only fictional data in it.
-- The models are not copied. The commands of the profile must give them to the engine.
+- `--put FILE…` copies other files beside the profile: the engine, its models.
 - `--keep-machine` keeps the machine after a failure, to look at it.
