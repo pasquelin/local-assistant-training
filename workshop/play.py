@@ -69,7 +69,7 @@ class Session:
             state = self.call("state")
             failures = [why for check in scenario.checks if (why := checks.failure(check, state))]
         except WorkshopError as error:
-            failures = [str(error)]
+            failures, self.place.failed = [str(error)], True
         report.setdefault("seconds", round(time.monotonic() - start, 1))
         report["isRight"], report["failures"] = not failures, failures
         report["exchanges"] = [] if known is None else self.place.exchanges().splitlines()[known:]

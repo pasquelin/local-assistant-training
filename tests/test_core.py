@@ -51,7 +51,8 @@ class Folder(unittest.TestCase):
     def play(self, **own: object) -> dict[str, object]:
         self.write([scenario("dune", **own)])
         profile = load(self.folder)
-        with Session(profile, Here(self.folder, self.folder / "engine"), {}) as session:
+        self.place = Here(self.folder, self.folder / "engine")
+        with Session(profile, self.place, {}) as session:
             return session.play(profile.scenarios[0])
 
 
@@ -73,6 +74,10 @@ class Trials(Folder):
 
     def test_a_broken_application_is_a_failure_with_its_reason(self) -> None:
         self.assertIn("the application is broken", self.play(request="It breaks")["failures"][0])
+        self.assertTrue(self.place.failed)
+        # A wrong answer is a result, not a failure of the place.
+        self.play(request="It lies")
+        self.assertFalse(self.place.failed)
 
     def test_a_command_that_never_ends_is_stopped(self) -> None:
         here = Here(self.folder, self.folder / "engine")
