@@ -181,9 +181,12 @@ def measure(options: argparse.Namespace) -> None:
                         del report["exchanges"]
                         reports[name].append(report)
                         _tell(scenario, report)
-                        # A late answer is not a wrong one: a slow moment must not decide.
-                        if report.get("isLate"):
-                            raise WorkshopError(f"{scenario.id} was late: nothing is proved. Raise --seconds, or free the computer")
+                        # A slow moment must not make the LoRA look better. With it, a late answer is a failure: it may be the cause.
+                        if name == "before" and report.get("isLate"):
+                            raise WorkshopError(
+                                f"{scenario.id}, without the LoRA: {report['failures'][0]}. Nothing is proved: free the computer, "
+                                "or give more time to the answers with --seconds"
+                            )
                         # Without the LoRA, a wrong result is expected.
                         place.failed |= name == "after" and not report["isRight"]
     verdict = compare.compare(asked, reports["before"], reports["after"])

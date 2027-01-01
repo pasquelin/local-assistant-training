@@ -138,7 +138,8 @@ class Compare(unittest.TestCase):
             with mock.patch.object(cli, "load", return_value=profile), self.assertRaisesRegex(WorkshopError, "already learned"):
                 options.run(options)
 
-    def test_a_late_answer_gives_no_verdict(self) -> None:
+    def late(self, *plays: dict[str, object]) -> dict[str, object] | None:
+        """The verdict written in the card, for these trials without then with the LoRA."""
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
             profile = library(folder)
@@ -146,14 +147,26 @@ class Compare(unittest.TestCase):
             card = {"file": "l", "sha256": "s", "model": {"modelSha256": "m"}, "data": {"examples": []}}
             (folder / "lora.json").write_text(json.dumps(card))
             options = cli.parser().parse_args(["compare", name, "--lora", name])
-            late = {"scenario": "extend-0", "isRight": False, "isLate": True, "failures": ["late"], "seconds": 1, "exchanges": []}
             session = mock.MagicMock()
-            session.return_value.__enter__.return_value.play.return_value = late
+            session.return_value.__enter__.return_value.play.side_effect = [
+                {"scenario": "extend-0", "failures": [], "seconds": 1, "exchanges": []} | own for own in plays
+            ]
             session.return_value.__exit__.return_value = None
             with mock.patch.object(cli, "load", return_value=profile), mock.patch.object(cli, "Session", session):
-                with redirect_stdout(io.StringIO()), self.assertRaisesRegex(WorkshopError, "nothing is proved"):
+                with redirect_stdout(io.StringIO()), self.assertRaises(WorkshopError) as error:
                     options.run(options)
-            self.assertNotIn("measure", json.loads((folder / "lora.json").read_text()))
+            self.why = str(error.exception)
+            return json.loads((folder / "lora.json").read_text()).get("measure")
+
+    LATE = {"isRight": False, "isLate": True, "failures": ["state did not answer in 60 s"]}
+
+    def test_a_late_answer_without_the_lora_gives_no_verdict(self) -> None:
+        self.assertIsNone(self.late(self.LATE))
+        self.assertIn("state did not answer in 60 s. Nothing is proved", self.why)
+
+    def test_a_lora_that_makes_the_model_late_is_refused(self) -> None:
+        self.assertFalse(self.late({"isRight": True}, self.LATE)["isBetter"])
+        self.assertIn("do not use this LoRA", self.why)
 
     def test_a_time_without_sense_is_refused(self) -> None:
         for wrong in ("0", "-1", "nan", "inf", "1e10", "soon"):
