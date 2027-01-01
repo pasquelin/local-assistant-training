@@ -70,6 +70,14 @@ elif tool == "ssh":
 '''
 
 
+def is_alive(number: int) -> bool:
+    try:
+        os.kill(number, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 class MachineTest(unittest.TestCase):
     def setUp(self) -> None:
         self.box = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -157,9 +165,7 @@ class MachineTest(unittest.TestCase):
             with self.assertRaisesRegex(WorkshopError, r"did not answer in 1 s$"):
                 place.run(["sh", "-c", "echo $$ > ../number; sleep 60"], None, 1)
             number = int((Path(place.engine).parent / "number").read_text())
-            time.sleep(0.2)
-            with self.assertRaises(ProcessLookupError):
-                os.kill(number, 0)
+            self.wait_for(lambda: not is_alive(number))
 
     def test_refuses_an_absent_image_with_the_command_to_type(self) -> None:
         with self.assertRaisesRegex(WorkshopError, "tart pull example/absent"):

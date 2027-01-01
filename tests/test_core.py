@@ -62,8 +62,8 @@ class Trials(Folder):
         with Session(profile, Here(self.folder, self.folder / "engine"), {}, 0.001) as session:
             report = session.play(profile.scenarios[0])
         self.assertFalse(report["isRight"])
-        self.assertIn("did not answer in 0.001 s", str(report["failures"]))
-        self.assertTrue(report["isLate"])
+        self.assertRegex(report["failures"][0], r"^ask: .+ did not answer in 0\.001 s$")
+        self.assertEqual(report["lateStep"], "ask")
 
     def test_the_state_proves_the_result(self) -> None:
         report = self.play()

@@ -70,9 +70,9 @@ Options of `play` and `compare`.
 |---|---|---|
 | `--settings` | Settings of the engine by default | JSON file of the engine |
 | `--machine` | This computer | Image of a virtual machine |
-| `--put` | Nothing | Other files to copy in the machine |
-| `--seconds` | 900 | Longest time for one answer. Raise it if the computer is slow or busy: a late answer is a failure. Without the LoRA, it also stops `compare` without a verdict. From 1 to 86400 |
-| `--keep-machine` | No | Keeps the machine after a failure |
+| `--put` | Nothing | Other files to copy in the machine. Needs `--machine` |
+| `--seconds` | 900 | Longest time for one answer. Raise it if the computer is slow or busy: a late answer is a failure. `compare` stops without a verdict if the answer without the LoRA is late, or if another step is late. From 1 to 86400 |
+| `--keep-machine` | No | Keeps the machine after a failure. Needs `--machine` |
 | `--only` | All the scenarios | Names of scenarios, for `play` |
 | `--set` | All the sets | `train`, `tune` or `control`, for `play` |
 

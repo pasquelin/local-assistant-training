@@ -158,11 +158,24 @@ class Compare(unittest.TestCase):
             self.why = str(error.exception)
             return json.loads((folder / "lora.json").read_text()).get("measure")
 
-    LATE = {"isRight": False, "isLate": True, "failures": ["state did not answer in 60 s"]}
+    LATE = {"isRight": False, "lateStep": "ask", "failures": ["ask: python3 did not answer in 900 s"]}
+    LATE_RESET = {"isRight": False, "lateStep": "reset", "failures": ["reset: python3 did not answer in 120 s"]}
 
     def test_a_late_answer_without_the_lora_gives_no_verdict(self) -> None:
         self.assertIsNone(self.late(self.LATE))
-        self.assertIn("state did not answer in 60 s. Nothing is proved", self.why)
+        self.assertIn("ask: python3 did not answer in 900 s. Nothing is proved", self.why)
+        self.assertIn("--seconds", self.why)
+
+    def test_another_late_step_gives_no_verdict_even_with_the_lora(self) -> None:
+        self.assertIsNone(self.late({"isRight": True}, self.LATE_RESET))
+        self.assertIn("with the LoRA: reset: python3 did not answer in 120 s. Nothing is proved", self.why)
+        self.assertNotIn("--seconds", self.why)
+
+    def test_the_options_of_a_machine_need_a_machine(self) -> None:
+        for option in (["--put", "engine"], ["--keep-machine"]):
+            options = cli.parser().parse_args(["play", ".", *option])
+            with self.subTest(option), self.assertRaisesRegex(WorkshopError, "need --machine"), cli.place_of(None, options):
+                pass
 
     def test_a_lora_that_makes_the_model_late_is_refused(self) -> None:
         self.assertFalse(self.late({"isRight": True}, self.LATE)["isBetter"])
