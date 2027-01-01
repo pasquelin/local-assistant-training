@@ -1,0 +1,93 @@
+{
+  "books": [
+    {
+      "id": "b-1",
+      "title": "Moby-Dick",
+      "author": "Herman Melville",
+      "copies": 2
+    },
+    {
+      "id": "b-2",
+      "title": "Middlemarch",
+      "author": "George Eliot",
+      "copies": 1
+    },
+    {
+      "id": "b-3",
+      "title": "Nana",
+      "author": "Émile Zola",
+      "copies": 2
+    },
+    {
+      "id": "b-4",
+      "title": "Kindred",
+      "author": "Octavia E. Butler",
+      "copies": 1
+    },
+    {
+      "id": "b-5",
+      "title": "Rebecca",
+      "author": "Daphne du Maurier",
+      "copies": 3
+    },
+    {
+      "id": "b-6",
+      "title": "Ubik",
+      "author": "Philip K. Dick",
+      "copies": 1
+    }
+  ],
+  "members": [
+    {
+      "id": "m-1",
+      "name": "Nina Rossi",
+      "email": "nina.rossi@example.test",
+      "suspended": false
+    },
+    {
+      "id": "m-2",
+      "name": "Omar Haddad",
+      "email": "omar.haddad@example.test",
+      "suspended": true
+    },
+    {
+      "id": "m-3",
+      "name": "Lucie Petit",
+      "email": "lucie.petit@example.test",
+      "suspended": false
+    },
+    {
+      "id": "m-4",
+      "name": "Lucie Moreau",
+      "email": "lucie.moreau@example.test",
+      "suspended": false
+    }
+  ],
+  "loans": [
+    {
+      "id": "l-1",
+      "bookId": "b-1",
+      "memberId": "m-1",
+      "daysLeft": 5
+    },
+    {
+      "id": "l-2",
+      "bookId": "b-4",
+      "memberId": "m-3",
+      "daysLeft": -3
+    },
+    {
+      "id": "l-3",
+      "bookId": "b-5",
+      "memberId": "m-1",
+      "daysLeft": 9
+    }
+  ],
+  "reservations": [
+    {
+      "id": "r-1",
+      "bookId": "b-4",
+      "memberId": "m-4"
+    }
+  ]
+}

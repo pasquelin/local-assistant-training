@@ -22,7 +22,7 @@ flowchart LR
 2. The result is checked in the application, not in the words of the model.
 3. The proof carries the version of the application, the list of actions and the scenario. If one changes, the proof is out of date.
 4. A person approves each example. An automatic translation is never an approval.
-5. One refused example refuses the whole batch.
+5. One example without a valid review refuses the whole batch. A refused example is left out, and named.
 
 ## Virtual machine
 

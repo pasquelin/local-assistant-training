@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Little Library",
+  "actions": "application.json",
+  "machine": { "system": "linux", "files": ["app.py", "application.json", "data.json"] },
+  "commands": {
+    "install": ["python3", "app.py", "install"],
+    "version": ["python3", "app.py", "version"],
+    "reset": ["python3", "app.py", "reset"],
+    "ask": ["python3", "app.py", "ask"],
+    "state": ["python3", "app.py", "state"]
+  }
+}

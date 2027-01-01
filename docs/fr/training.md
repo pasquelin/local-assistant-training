@@ -24,6 +24,6 @@ Le moteur refuse un LoRA fait pour un autre modèle.
 
 ## Limites
 
-- La conversion de MLX vers le moteur marche : voir l'[essai](https://github.com/pasquelin/local-assistant/blob/main/docs/fr/trials.md), et son code dans `trials/lora`.
-- Un entraînement étroit abîme le reste. Dans cet essai, le modèle a appris une règle mais a oublié la capitale de l'Espagne. Le jeu de contrôle contient donc aussi des questions qui ne doivent pas changer.
+- Les commandes sont dans [utiliser](use.md), les options dans [réglages](settings.md), et la lecture des valeurs dans [suivi](follow.md).
+- Un entraînement étroit abîme le reste. Dans un [essai](https://github.com/pasquelin/local-assistant/blob/main/docs/fr/trials.md), le modèle a appris une règle mais a oublié la capitale de l'Espagne. Le jeu de contrôle contient donc aussi des questions qui ne doivent pas changer.
 - Entraîner sur un autre ordinateur lui envoie les exemples. Il faut alors un accord explicite.

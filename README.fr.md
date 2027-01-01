@@ -4,20 +4,20 @@
 
 ### Mesure, prouve et entraîne le modèle de ton assistant, sur ton propre ordinateur.
 
-[![Status](https://img.shields.io/badge/status-design-d97757)](docs/fr/decisions.md)
+[![Status](https://img.shields.io/badge/status-first%20version-d97757)](docs/fr/decisions.md)
 [![Docs](https://github.com/pasquelin/local-assistant-training/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/pasquelin/local-assistant-training/actions/workflows/docs.yml)
 [![MLX](https://img.shields.io/badge/training-MLX%20LoRA-2b2d30)](docs/fr/training.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1e6fbf)](LICENSE)
 
 **[English](README.md)** · **Français**
 
-**[Documentation](docs/fr/README.md)** · **[Boucle](docs/fr/loop.md)** · **[Décisions](docs/fr/decisions.md)** · **[Issues](https://github.com/pasquelin/local-assistant-training/issues)**
+**[Documentation](docs/fr/README.md)** · **[Utiliser](docs/fr/use.md)** · **[Boucle](docs/fr/loop.md)** · **[Décisions](docs/fr/decisions.md)** · **[Issues](https://github.com/pasquelin/local-assistant-training/issues)**
 
 </div>
 
 ---
 
-> **État : conception.** Aucune version n'est encore utilisable. Les documents décrivent la cible.
+> **État : première version, depuis le code.** Toute la chaîne marche sur un Mac avec une puce Apple. Les machines virtuelles sont essayées avec Linux, pas avec macOS ni Windows.
 
 ## Ce qu'il fait
 

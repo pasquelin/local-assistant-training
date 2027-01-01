@@ -22,7 +22,7 @@ flowchart LR
 2. Le résultat se contrôle dans l'application, pas dans les mots du modèle.
 3. La preuve porte la version de l'application, la liste des actions et le scénario. Si l'un change, la preuve est périmée.
 4. Une personne approuve chaque exemple. Une traduction automatique n'est jamais une approbation.
-5. Un seul exemple refusé fait refuser tout le lot.
+5. Un exemple sans relecture valide refuse tout le lot. Un exemple refusé est mis de côté, et nommé.
 
 ## Machine virtuelle
 

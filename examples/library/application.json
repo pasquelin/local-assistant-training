@@ -1,0 +1,856 @@
+{
+  "name": "Little Library",
+  "purpose": {
+    "en": "The person works at the desk of a small library. They manage books, members and loans.",
+    "fr": "La personne travaille à l’accueil d’une petite bibliothèque. Elle gère les livres, les membres et les prêts."
+  },
+  "actions": [
+    {
+      "id": "list_books",
+      "title": "List the books",
+      "operation": "read",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Part of a title or an author"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Only the books on the shelf"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "id": "add_book",
+      "title": "Add a book",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Title",
+            "title": "Title"
+          },
+          "author": {
+            "type": "string",
+            "description": "Author",
+            "title": "Author"
+          },
+          "copies": {
+            "type": "integer",
+            "description": "Number of copies, 1 by default",
+            "minimum": 1,
+            "maximum": 50,
+            "title": "Copies"
+          }
+        },
+        "required": [
+          "title",
+          "author"
+        ]
+      }
+    },
+    {
+      "id": "update_copies",
+      "title": "Change the number of copies",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "description": "Identifier of the book, given by list_books",
+            "title": "Book"
+          },
+          "copies": {
+            "type": "integer",
+            "description": "New number of copies",
+            "minimum": 0,
+            "maximum": 50,
+            "title": "Copies"
+          }
+        },
+        "required": [
+          "bookId",
+          "copies"
+        ]
+      }
+    },
+    {
+      "id": "delete_book",
+      "title": "Delete a book",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "description": "Identifier of the book, given by list_books",
+            "title": "Book"
+          }
+        },
+        "required": [
+          "bookId"
+        ]
+      },
+      "danger": {
+        "effect": "The book and its history disappear.",
+        "isFinal": true
+      }
+    },
+    {
+      "id": "list_members",
+      "title": "List the members",
+      "operation": "read",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Part of a name"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "id": "add_member",
+      "title": "Add a member",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Full name",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address",
+            "title": "Email"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "update_email",
+      "title": "Change the email of a member",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          },
+          "email": {
+            "type": "string",
+            "description": "New email address",
+            "title": "Email"
+          }
+        },
+        "required": [
+          "memberId",
+          "email"
+        ]
+      }
+    },
+    {
+      "id": "suspend_member",
+      "title": "Suspend a member",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Reason told to the member",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "memberId",
+          "reason"
+        ]
+      },
+      "danger": {
+        "effect": "The member can no longer borrow and receives a message."
+      }
+    },
+    {
+      "id": "restore_member",
+      "title": "Restore a member",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          }
+        },
+        "required": [
+          "memberId"
+        ]
+      }
+    },
+    {
+      "id": "list_loans",
+      "title": "List the loans",
+      "operation": "read",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          },
+          "bookId": {
+            "type": "string",
+            "description": "Identifier of the book, given by list_books",
+            "title": "Book"
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Only the late loans"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "id": "lend_book",
+      "title": "Lend a book",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "description": "Identifier of the book, given by list_books",
+            "title": "Book"
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          },
+          "days": {
+            "type": "integer",
+            "description": "Length of the loan, 21 by default",
+            "minimum": 1,
+            "maximum": 60,
+            "title": "Days"
+          }
+        },
+        "required": [
+          "bookId",
+          "memberId"
+        ]
+      }
+    },
+    {
+      "id": "extend_loan",
+      "title": "Extend a loan",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "description": "Identifier of the loan, given by list_loans",
+            "title": "Loan"
+          },
+          "days": {
+            "type": "integer",
+            "description": "Days to add",
+            "minimum": 1,
+            "maximum": 30,
+            "title": "Days"
+          }
+        },
+        "required": [
+          "loanId",
+          "days"
+        ]
+      }
+    },
+    {
+      "id": "return_book",
+      "title": "Return a book",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "description": "Identifier of the loan, given by list_loans",
+            "title": "Loan"
+          }
+        },
+        "required": [
+          "loanId"
+        ]
+      }
+    },
+    {
+      "id": "send_reminder",
+      "title": "Send a reminder",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "description": "Identifier of the loan, given by list_loans",
+            "title": "Loan"
+          },
+          "message": {
+            "type": "string",
+            "description": "Text added to the reminder",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "loanId"
+        ]
+      },
+      "danger": {
+        "effect": "The member receives an email at once."
+      }
+    },
+    {
+      "id": "reserve_book",
+      "title": "Reserve a book",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "description": "Identifier of the book, given by list_books",
+            "title": "Book"
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          }
+        },
+        "required": [
+          "bookId",
+          "memberId"
+        ]
+      }
+    },
+    {
+      "id": "list_reservations",
+      "title": "List the reservations",
+      "operation": "read",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "description": "Identifier of the book, given by list_books",
+            "title": "Book"
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Identifier of the member, given by list_members",
+            "title": "Member"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "id": "cancel_reservation",
+      "title": "Cancel a reservation",
+      "operation": "write",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "description": "Identifier of the reservation, given by list_reservations",
+            "title": "Reservation"
+          }
+        },
+        "required": [
+          "reservationId"
+        ]
+      }
+    },
+    {
+      "id": "read_statistics",
+      "title": "Read the statistics",
+      "operation": "read",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  ],
+  "vocabulary": {
+    "en": {
+      "list_books": {
+        "purpose": "Finds books by title or author, and says if a copy is free.",
+        "words": [
+          "catalogue",
+          "shelf",
+          "author"
+        ],
+        "phrases": [
+          "Do we have a book by Ursula Le Guin?",
+          "Which books are free?",
+          "How many books do we have?"
+        ]
+      },
+      "add_book": {
+        "purpose": "Adds a new book to the catalogue.",
+        "words": [
+          "buy",
+          "new",
+          "create"
+        ],
+        "phrases": [
+          "We bought a new novel",
+          "Put this title in the catalogue"
+        ]
+      },
+      "update_copies": {
+        "purpose": "Changes how many copies of a book the library owns.",
+        "words": [
+          "stock",
+          "quantity"
+        ],
+        "phrases": [
+          "We now have three copies of Dune"
+        ]
+      },
+      "delete_book": {
+        "purpose": "Removes a book from the catalogue for ever.",
+        "words": [
+          "remove",
+          "throw away",
+          "withdraw"
+        ],
+        "phrases": [
+          "Take this book out of the catalogue"
+        ]
+      },
+      "list_members": {
+        "purpose": "Finds members by name, with their status.",
+        "words": [
+          "reader",
+          "person",
+          "subscriber"
+        ],
+        "phrases": [
+          "Who is called Marie?",
+          "How many members do we have?"
+        ]
+      },
+      "add_member": {
+        "purpose": "Registers a new member.",
+        "words": [
+          "register",
+          "join",
+          "subscribe"
+        ],
+        "phrases": [
+          "Someone wants to join the library"
+        ]
+      },
+      "update_email": {
+        "purpose": "Changes the email address of a member.",
+        "words": [
+          "address",
+          "contact",
+          "mail"
+        ],
+        "phrases": [
+          "Paul has a new email"
+        ]
+      },
+      "suspend_member": {
+        "purpose": "Stops a member from borrowing.",
+        "words": [
+          "block",
+          "ban",
+          "forbid"
+        ],
+        "phrases": [
+          "This reader must not borrow any more"
+        ]
+      },
+      "restore_member": {
+        "purpose": "Lets a suspended member borrow again.",
+        "words": [
+          "unblock",
+          "allow"
+        ],
+        "phrases": [
+          "He may borrow again"
+        ]
+      },
+      "list_loans": {
+        "purpose": "Lists the loans in progress, with the return date, for a member, a book, or all.",
+        "words": [
+          "borrowed",
+          "late",
+          "return date",
+          "overdue"
+        ],
+        "phrases": [
+          "Which books are late?",
+          "What did Marie borrow?",
+          "When must this book come back?"
+        ]
+      },
+      "lend_book": {
+        "purpose": "Lends a book to a member.",
+        "words": [
+          "borrow",
+          "give",
+          "take home"
+        ],
+        "phrases": [
+          "Paul takes this book home",
+          "Marie wants to borrow Dune"
+        ]
+      },
+      "extend_loan": {
+        "purpose": "Gives more days before the return of a book.",
+        "words": [
+          "renew",
+          "longer",
+          "postpone",
+          "keep"
+        ],
+        "phrases": [
+          "She wants to keep her book longer",
+          "Give him one more week"
+        ]
+      },
+      "return_book": {
+        "purpose": "Records that a book came back and ends the loan.",
+        "words": [
+          "bring back",
+          "give back",
+          "finished"
+        ],
+        "phrases": [
+          "Paul brought his book back"
+        ]
+      },
+      "send_reminder": {
+        "purpose": "Writes to a member whose book is late.",
+        "words": [
+          "warn",
+          "remind",
+          "message"
+        ],
+        "phrases": [
+          "Tell her that her book is late"
+        ]
+      },
+      "reserve_book": {
+        "purpose": "Keeps the next free copy for a member.",
+        "words": [
+          "hold",
+          "book",
+          "waiting list"
+        ],
+        "phrases": [
+          "Keep it for him when it comes back"
+        ]
+      },
+      "list_reservations": {
+        "purpose": "Lists who waits for which book.",
+        "words": [
+          "waiting",
+          "queue",
+          "hold"
+        ],
+        "phrases": [
+          "Who is waiting for Dune?"
+        ]
+      },
+      "cancel_reservation": {
+        "purpose": "Removes a member from the waiting list of a book.",
+        "words": [
+          "remove",
+          "no longer wait"
+        ],
+        "phrases": [
+          "He does not want the book any more"
+        ]
+      },
+      "read_statistics": {
+        "purpose": "Gives the number of books, members, loans and late loans.",
+        "words": [
+          "figures",
+          "activity",
+          "count"
+        ],
+        "phrases": [
+          "How is the library doing?"
+        ]
+      }
+    },
+    "fr": {
+      "list_books": {
+        "purpose": "Trouve des livres par titre ou auteur, et dit si un exemplaire est libre.",
+        "words": [
+          "catalogue",
+          "rayon",
+          "auteur"
+        ],
+        "phrases": [
+          "Avons-nous un livre d’Ursula Le Guin ?",
+          "Quels livres sont libres ?",
+          "Combien de livres avons-nous ?"
+        ]
+      },
+      "add_book": {
+        "purpose": "Ajoute un nouveau livre au catalogue.",
+        "words": [
+          "acheter",
+          "nouveau",
+          "créer"
+        ],
+        "phrases": [
+          "Nous avons acheté un nouveau roman",
+          "Mets ce titre au catalogue"
+        ]
+      },
+      "update_copies": {
+        "purpose": "Change le nombre d’exemplaires d’un livre.",
+        "words": [
+          "stock",
+          "quantité"
+        ],
+        "phrases": [
+          "Nous avons maintenant trois exemplaires de Dune"
+        ]
+      },
+      "delete_book": {
+        "purpose": "Retire définitivement un livre du catalogue.",
+        "words": [
+          "enlever",
+          "jeter",
+          "retirer"
+        ],
+        "phrases": [
+          "Sors ce livre du catalogue"
+        ]
+      },
+      "list_members": {
+        "purpose": "Trouve des membres par nom, avec leur état.",
+        "words": [
+          "lecteur",
+          "personne",
+          "abonné"
+        ],
+        "phrases": [
+          "Qui s’appelle Marie ?",
+          "Combien de membres avons-nous ?"
+        ]
+      },
+      "add_member": {
+        "purpose": "Inscrit un nouveau membre.",
+        "words": [
+          "inscrire",
+          "adhérer",
+          "abonner"
+        ],
+        "phrases": [
+          "Quelqu’un veut s’inscrire à la bibliothèque"
+        ]
+      },
+      "update_email": {
+        "purpose": "Change l’adresse électronique d’un membre.",
+        "words": [
+          "adresse",
+          "contact",
+          "courriel",
+          "mail"
+        ],
+        "phrases": [
+          "Paul a une nouvelle adresse mail"
+        ]
+      },
+      "suspend_member": {
+        "purpose": "Empêche un membre d’emprunter.",
+        "words": [
+          "bloquer",
+          "interdire",
+          "suspendre"
+        ],
+        "phrases": [
+          "Ce lecteur ne doit plus emprunter"
+        ]
+      },
+      "restore_member": {
+        "purpose": "Permet à un membre suspendu d’emprunter à nouveau.",
+        "words": [
+          "débloquer",
+          "autoriser",
+          "rétablir"
+        ],
+        "phrases": [
+          "Il peut de nouveau emprunter"
+        ]
+      },
+      "list_loans": {
+        "purpose": "Liste les prêts en cours, avec la date de retour, pour un membre, un livre, ou tous.",
+        "words": [
+          "emprunté",
+          "retard",
+          "date de retour"
+        ],
+        "phrases": [
+          "Quels livres sont en retard ?",
+          "Qu’a emprunté Marie ?",
+          "Quand ce livre doit-il revenir ?"
+        ]
+      },
+      "lend_book": {
+        "purpose": "Prête un livre à un membre.",
+        "words": [
+          "emprunter",
+          "donner",
+          "emporter"
+        ],
+        "phrases": [
+          "Paul emporte ce livre",
+          "Marie veut emprunter Dune"
+        ]
+      },
+      "extend_loan": {
+        "purpose": "Donne plus de jours avant le retour d’un livre.",
+        "words": [
+          "renouveler",
+          "plus longtemps",
+          "repousser",
+          "garder"
+        ],
+        "phrases": [
+          "Elle veut garder son livre plus longtemps",
+          "Donne-lui une semaine de plus"
+        ]
+      },
+      "return_book": {
+        "purpose": "Note qu’un livre est revenu et termine le prêt.",
+        "words": [
+          "rapporter",
+          "rendre",
+          "terminé"
+        ],
+        "phrases": [
+          "Paul a rapporté son livre"
+        ]
+      },
+      "send_reminder": {
+        "purpose": "Écrit à un membre dont le livre est en retard.",
+        "words": [
+          "prévenir",
+          "relancer",
+          "message"
+        ],
+        "phrases": [
+          "Dis-lui que son livre est en retard"
+        ]
+      },
+      "reserve_book": {
+        "purpose": "Garde le prochain exemplaire libre pour un membre.",
+        "words": [
+          "mettre de côté",
+          "liste d’attente"
+        ],
+        "phrases": [
+          "Garde-le-lui quand il revient"
+        ]
+      },
+      "list_reservations": {
+        "purpose": "Liste qui attend quel livre.",
+        "words": [
+          "attente",
+          "file"
+        ],
+        "phrases": [
+          "Qui attend Dune ?"
+        ]
+      },
+      "cancel_reservation": {
+        "purpose": "Retire un membre de la liste d’attente d’un livre.",
+        "words": [
+          "enlever",
+          "ne plus attendre"
+        ],
+        "phrases": [
+          "Il ne veut plus ce livre"
+        ]
+      },
+      "read_statistics": {
+        "purpose": "Donne le nombre de livres, de membres, de prêts et de retards.",
+        "words": [
+          "chiffres",
+          "activité",
+          "bilan"
+        ],
+        "phrases": [
+          "Comment va la bibliothèque ?"
+        ]
+      }
+    }
+  },
+  "records": [
+    {
+      "label": {
+        "en": "book",
+        "fr": "livre"
+      },
+      "action": "list_books",
+      "key": "query"
+    },
+    {
+      "label": {
+        "en": "member",
+        "fr": "membre"
+      },
+      "action": "list_members",
+      "key": "query"
+    }
+  ],
+  "documents": [
+    {
+      "title": "Rules of the library",
+      "text": "A member can borrow 5 books at the same time. A loan lasts 21 days.\n\nA loan can be extended twice, by 30 days at most each time. A book reserved by another member cannot be extended.\n\nA late book costs 0.20 euro per day. A lost book is paid at its price."
+    },
+    {
+      "title": "Rooms and hours",
+      "text": "The library opens from Tuesday to Saturday, from 10:00 to 18:00. It is closed on Sunday and Monday.\n\nThe map room is on the second floor. A member shows their card at the desk and signs the green register.\n\nThe reading room has 24 seats. Phones stay silent there."
+    }
+  ]
+}
